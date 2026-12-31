@@ -3,3 +3,6 @@ build/
 *.log
 .DS_Store
 Thumbs.db
+# Internal test suites and probe mods (kept local only, excluded from public repo)
+src/test/
+test-mods/

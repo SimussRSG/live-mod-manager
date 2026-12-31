@@ -42,10 +42,11 @@ $hotwireJar = Join-Path $buildDir "hotwire-mindustry.jar"
 & jar cf $hotwireJar -C $mainClasses .
 if ($LASTEXITCODE -ne 0) { throw "jar packaging failed for hotwire-mindustry.jar" }
 
-# 2. Build sample Java test mods
+# 2. Build sample Java test mods (when present locally)
 foreach ($sample in @("dummy-java-mod", "crash-test-mod")) {
-    Write-Host "[Build] Compiling test mod: $sample..." -ForegroundColor Cyan
     $sampleDir = Join-Path $modRoot "test-mods\$sample"
+    if (-not (Test-Path $sampleDir)) { continue }
+    Write-Host "[Build] Compiling test mod: $sample..." -ForegroundColor Cyan
     $sampleClasses = Join-Path $buildDir "classes\$sample"
     New-Item -ItemType Directory -Force -Path $sampleClasses | Out-Null
     $srcs = Get-ChildItem -Path (Join-Path $sampleDir "src") -Recurse -Filter "*.java" | ForEach-Object { $_.FullName }
@@ -57,18 +58,23 @@ foreach ($sample in @("dummy-java-mod", "crash-test-mod")) {
     if ($LASTEXITCODE -ne 0) { throw "jar packaging failed for $sample" }
 }
 
-# 3. Package sample HJSON content test mod as .zip (jar cfM ensures POSIX '/' entry paths for Arc ZipFi)
-Write-Host "[Build] Packaging test mod: dummy-content-mod..." -ForegroundColor Cyan
+# 3. Package sample HJSON content test mod as .zip (when present locally)
 $contentModDir = Join-Path $modRoot "test-mods\dummy-content-mod"
-$contentModZip = Join-Path $testModsOut "dummy-content-mod.zip"
-& jar cfM $contentModZip -C $contentModDir .
-if ($LASTEXITCODE -ne 0) { throw "jar packaging failed for dummy-content-mod.zip" }
+if (Test-Path $contentModDir) {
+    Write-Host "[Build] Packaging test mod: dummy-content-mod..." -ForegroundColor Cyan
+    $contentModZip = Join-Path $testModsOut "dummy-content-mod.zip"
+    & jar cfM $contentModZip -C $contentModDir .
+    if ($LASTEXITCODE -ne 0) { throw "jar packaging failed for dummy-content-mod.zip" }
+}
 
-# 4. Compile JVM integration test harness
-Write-Host "[Build] Compiling HotWire integration tests..." -ForegroundColor Cyan
-$testSources = Get-ChildItem -Path (Join-Path $modRoot "src\test\java") -Recurse -Filter "*.java" | ForEach-Object { $_.FullName }
-& javac --release 25 -encoding UTF-8 -cp "$desktopJar;$hotwireJar" -d $testClasses $testSources
-if ($LASTEXITCODE -ne 0) { throw "javac failed for integration tests" }
+# 4. Compile JVM integration test harness (when present locally)
+$testSrcRoot = Join-Path $modRoot "src\test\java"
+if (Test-Path $testSrcRoot) {
+    Write-Host "[Build] Compiling HotWire integration tests..." -ForegroundColor Cyan
+    $testSources = Get-ChildItem -Path $testSrcRoot -Recurse -Filter "*.java" | ForEach-Object { $_.FullName }
+    & javac --release 25 -encoding UTF-8 -cp "$desktopJar;$hotwireJar" -d $testClasses $testSources
+    if ($LASTEXITCODE -ne 0) { throw "javac failed for integration tests" }
+}
 
 # 5. Deploy HotWire JAR to isolated playground mods directory
 $deployedJar = Join-Path $sandboxModsDir "hotwire-mindustry.jar"

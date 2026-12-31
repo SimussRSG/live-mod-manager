@@ -1,6 +1,0 @@
-name: "dummy-content-mod"
-displayName: "Dummy Hot Content Mod"
-author: "HotWire Test"
-description: "Sample HJSON content mod for verifying HotWire JSON hot-load and ID compaction on unload."
-version: "1.0.0"
-minGameVersion: "160"
