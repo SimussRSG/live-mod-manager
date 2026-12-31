@@ -462,7 +462,14 @@ public final class HotwireDialog extends BaseDialog{
         int clCount = engine.classLoaderRegistry().childCount();
         boolean isMpClient = Vars.net != null && Vars.net.client();
 
-        headerStatsLabel.setText("[#10b981]" + HotwireI18n.tr("hotwire.title", "Live Mod Manager") + "[]  [#71717a]v1.0.0[]  "
+        String ver = "1.0.1";
+        if(Vars.mods != null){
+            LoadedMod self = Vars.mods.getMod(HotwireEngine.SELF_MOD_NAME);
+            if(self != null && self.meta != null && self.meta.version != null && !self.meta.version.isEmpty()){
+                ver = self.meta.version;
+            }
+        }
+        headerStatsLabel.setText("[#10b981]" + HotwireI18n.tr("hotwire.title", "Live Mod Manager") + "[]  [#71717a]v" + ver + "[]  "
             + "[#a1a1aa]" + HotwireI18n.tr("hotwire.header.live", "Live") + " [#f4f4f5]" + liveCount + "/" + all.size + "[]  "
             + "[#a1a1aa]" + HotwireI18n.tr("hotwire.header.cl", "CL") + " [#f4f4f5]" + clCount + "[]"
             + (engine.devWatcher().isEnabled() ? "  [#34d399]" + HotwireI18n.tr("hotwire.header.dev", "Dev") + "[]" : "")

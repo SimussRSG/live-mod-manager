@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.0.1 (2026-12-31)
+
+UI polish, unified branding, built-in bug reporting, and repo cleanup.
+
+### Changes
+- Renamed all user-facing UI text to **Live Mod Manager** / **Live Mods** across all 17 localization bundles.
+- Added built-in **Report Bug** dialog (always accessible in the bottom-left footer):
+  - **Open on GitHub** pre-fills a structured Issue using `.github/ISSUE_TEMPLATE/`.
+  - **Send to Discord** sends rich diagnostics (Mindustry/mod version, OS, Java, GPU, heap memory, game state/map, locale, ClassLoaders, quarantine, recent actions, latest crash/stacktrace) through a rate-limited Cloudflare Worker proxy — zero raw webhook URLs in the JAR or repo.
+  - **Copy Report** copies the Markdown snapshot to the clipboard.
+- Added `◀` / `▶` horizontal scroll arrows to the **Profiles** strip (`Mods`) and **Inspect Mod** bar (`Journal`).
+- Fixed button text wrapping in `Journal` (`ALL`, `WARN`, `ERR`, `Export`), the conflicts banner (`Journal`), and the `Report Bug` dialog layout.
+- Fixed mod card icon sizing so the Watch (`Eye`) button stays cleanly centered inside its frame.
+- Header version is now read dynamically from `mod.hjson`.
+- Added screenshots to `README.md` and removed internal test suites/test mods from the public repository.
+
 ## v1.0.0 (2026-12-31)
 
 Initial public release of **Live Mod Manager** (HotWire engine) for Mindustry `v160.9+` (Desktop JVM, Java 25).
