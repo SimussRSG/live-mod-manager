@@ -625,7 +625,7 @@ public final class HotwireDialog extends BaseDialog{
                 searchField.setMessageText(HotwireI18n.tr("hotwire.mods.search", "Search installed mods"));
 
                 CheckBox batchCheck = new CheckBox(HotwireI18n.tr("hotwire.mods.batch_queue", "Batch Queue"), checkStyle);
-                batchCheck.getImageCell().size(20f).padRight(4f);
+                batchCheck.getImageCell().size(20f).padRight(6f);
                 batchCheck.setChecked(batchQueueMode);
                 batchCheck.changed(() -> {
                     batchQueueMode = batchCheck.isChecked();
@@ -634,7 +634,7 @@ public final class HotwireDialog extends BaseDialog{
                         : HotwireI18n.tr("hotwire.banner.batch_off", "[#10b981]Instant Live active[] [#a1a1aa]— changes apply immediately[]"));
                 });
                 searchRow.add(batchCheck).padLeft(12f);
-            }).growX().row();
+            }).growX().padBottom(2f).row();
 
             tools.table(filters -> {
                 filters.left().defaults().height(32f).padRight(4f).padTop(8f);
@@ -648,8 +648,8 @@ public final class HotwireDialog extends BaseDialog{
 
             // Profiles & bulk actions strip with visible horizontal scroll arrows
             scrollableRowWithArrows(tools, profRow -> {
-                profRow.left().defaults().height(28f).padRight(4f);
-                profRow.add("[#71717a]" + HotwireI18n.tr("hotwire.profiles.label", "Profiles:") + "[]").padRight(4f);
+                profRow.left().defaults().height(30f).padRight(6f);
+                profRow.add("[#71717a]" + HotwireI18n.tr("hotwire.profiles.label", "Profiles:") + "[]").padLeft(4f).padRight(6f);
                 Seq<ModProfiles.Profile> profiles = ModProfiles.allProfiles();
                 for(int i = 0; i < profiles.size; i++){
                     ModProfiles.Profile p = profiles.get(i);
@@ -773,10 +773,11 @@ public final class HotwireDialog extends BaseDialog{
                 warn.add("[#f59e0b]" + HotwireI18n.trf("hotwire.conflicts.banner",
                     "{0} active mod conflict(s) detected — open Journal for details", activeConflicts.size) + "[]")
                     .left().wrap().minWidth(0f).growX();
-                warn.button(HotwireI18n.tr("hotwire.tab.journal", "Journal"), btnDefaultStyle, () -> {
+                TextButton jBtn = warn.button(HotwireI18n.tr("hotwire.tab.journal", "Journal"), btnDefaultStyle, () -> {
                     currentTab = Tab.JOURNAL;
                     rebuild();
-                }).height(28f).padLeft(8f).minWidth(88f);
+                }).height(34f).padLeft(8f).minWidth(116f).get();
+                if(jBtn.getLabel() != null) jBtn.getLabel().setWrap(false);
             }).growX().row();
         }
         String q = modSearch == null ? "" : modSearch.trim().toLowerCase();
@@ -949,7 +950,7 @@ public final class HotwireDialog extends BaseDialog{
                     }).minWidth(148f);
 
                 if(active){
-                    actions.button(Icon.refresh, imgBtnStyle, 16f, () -> {
+                    ImageButton rBtn = actions.button(Icon.refresh, imgBtnStyle, 16f, () -> {
                         if(batchQueueMode){
                             engine.queueTask(PendingAction.RELOAD, mod.name);
                             setBannerText(HotwireI18n.trf("hotwire.banner.queued", "[#f59e0b]Queued {0} for ''{1}''[]", HotwireI18n.tr("hotwire.mods.reload", "Reload"), mod.name));
@@ -957,10 +958,12 @@ public final class HotwireDialog extends BaseDialog{
                             updateBanner(engine.hotReload(mod.name));
                         }
                         refreshActiveView();
-                    }).width(36f).tooltip(HotwireI18n.tr("hotwire.tip.reload", "Hot-Reload from disk"));
+                    }).size(40f, 36f).padLeft(6f).tooltip(HotwireI18n.tr("hotwire.tip.reload", "Hot-Reload from disk")).get();
+                    rBtn.getImage().setScaling(Scaling.fit);
+                    rBtn.getImageCell().size(18f);
                 }
 
-                actions.button(Icon.eye, watching ? imgBtnActiveStyle : imgBtnStyle, 16f, () -> {
+                ImageButton wBtn = actions.button(Icon.eye, watching ? imgBtnActiveStyle : imgBtnStyle, 16f, () -> {
                     if(watching){
                         engine.devWatcher().unwatch(mod.name);
                         setBannerText(HotwireI18n.trf("hotwire.banner.stopped_watching", "[#a1a1aa]Stopped watching ''{0}''[]", mod.name));
@@ -969,17 +972,21 @@ public final class HotwireDialog extends BaseDialog{
                         setBannerText(HotwireI18n.trf("hotwire.banner.watching", "[#10b981]Watching[] [#f4f4f5]{0}[]", mod.name));
                     }
                     refreshActiveView();
-                }).width(36f).tooltip(watching
+                }).size(40f, 36f).padLeft(6f).tooltip(watching
                     ? HotwireI18n.tr("hotwire.tip.unwatch", "Stop Dev Auto-Reload")
-                    : HotwireI18n.tr("hotwire.tip.watch", "Watch for Dev Auto-Reload"));
+                    : HotwireI18n.tr("hotwire.tip.watch", "Watch for Dev Auto-Reload")).get();
+                wBtn.getImage().setScaling(Scaling.fit);
+                wBtn.getImageCell().size(18f);
 
-                actions.button(Icon.info, imgBtnStyle, 16f, () -> {
+                ImageButton iBtn = actions.button(Icon.info, imgBtnStyle, 16f, () -> {
                     inspectedModName = mod.name;
                     currentTab = Tab.JOURNAL;
                     rebuild();
-                }).width(36f).tooltip(HotwireI18n.tr("hotwire.tip.journal", "Inspect RegistrationJournal"));
+                }).size(40f, 36f).padLeft(6f).tooltip(HotwireI18n.tr("hotwire.tip.journal", "Inspect RegistrationJournal")).get();
+                iBtn.getImage().setScaling(Scaling.fit);
+                iBtn.getImageCell().size(18f);
 
-                actions.button(Icon.trash, imgBtnDangerStyle, 16f, () -> {
+                ImageButton dBtn = actions.button(Icon.trash, imgBtnDangerStyle, 16f, () -> {
                     Vars.ui.showConfirm(
                         HotwireI18n.tr("hotwire.mods.confirm_remove_title", "Remove Mod"),
                         HotwireI18n.trf("hotwire.mods.confirm_remove_msg", "Unload and delete ''{0}''?", mod.name),
@@ -988,7 +995,9 @@ public final class HotwireDialog extends BaseDialog{
                             refreshActiveView();
                         }
                     );
-                }).width(36f).tooltip(HotwireI18n.tr("hotwire.tip.delete", "Unload and Delete"));
+                }).size(40f, 36f).padLeft(6f).tooltip(HotwireI18n.tr("hotwire.tip.delete", "Unload and Delete")).get();
+                dBtn.getImage().setScaling(Scaling.fit);
+                dBtn.getImageCell().size(18f);
             }).right();
         }).growX().row();
     }
@@ -1381,54 +1390,69 @@ public final class HotwireDialog extends BaseDialog{
 
     private void showReportBugDialog(){
         BugReporter.Snapshot snap = BugReporter.captureSnapshot(engine, inspectedModName);
-        BaseDialog rd = new BaseDialog(HotwireI18n.tr("hotwire.report.title", "Report Bug"), createDialogStyle());
-        rd.titleTable.setBackground(solidRect(BG_SURFACE, 0f, 0f));
-        rd.titleTable.margin(8f, 12f, 4f, 12f);
-        rd.title.setColor(TEXT_PRIMARY);
+        BaseDialog rd = new BaseDialog(HotwireI18n.tr("hotwire.report.title", "Report Bug"), createDialogStyle()){
+            {
+                titleTable.setBackground(solidRect(BG_SURFACE, 0f, 0f));
+                titleTable.margin(8f, 12f, 4f, 12f);
+                title.setColor(TEXT_PRIMARY);
+                if(titleImage != null){
+                    titleImage.setColor(BORDER_HAIRLINE);
+                    Cell<?> imgCell = titleTable.getCell(titleImage);
+                    if(imgCell != null){
+                        imgCell.height(1f).pad(4f, 0f, 0f, 0f);
+                    }
+                }
+            }
+        };
         rd.addCloseListener();
 
         String[] msgHolder = {""};
         boolean proxyReady = BugReporter.isValidProxyUrl(BugReporter.getProxyUrl());
+        float dialogW = Math.min(680f, Math.max(460f, Core.graphics.getWidth() / Scl.scl() - 48f));
 
         rd.cont.table(borderedRect(BG_WINDOW, BORDER_HAIRLINE, 1f, 0f, 0f), body -> {
-            body.left().margin(12f).defaults().growX();
+            body.left().margin(16f).defaults().growX();
             body.add("[#a1a1aa]Mindustry: [#f4f4f5]" + HotwireI18n.escapeMarkup(snap.mindustryVersion)
-                + "[]  |  [#a1a1aa]Mods: [#f4f4f5]" + snap.modCount + "[]  |  [#a1a1aa]OS: [#f4f4f5]" + HotwireI18n.escapeMarkup(snap.os) + "[]")
-                .left().wrap().minWidth(0f).padBottom(8f).row();
+                + "[]   |   [#a1a1aa]Mods: [#f4f4f5]" + snap.modCount + "[]   |   [#a1a1aa]OS: [#f4f4f5]" + HotwireI18n.escapeMarkup(snap.os) + "[]")
+                .left().wrap().minWidth(0f).growX().padBottom(10f).row();
 
             TextArea desc = new TextArea("", fieldStyle);
             desc.setMessageText(HotwireI18n.tr("hotwire.report.placeholder", "What happened? Steps to reproduce..."));
             desc.changed(() -> msgHolder[0] = desc.getText());
-            body.add(desc).height(110f).padBottom(8f).row();
+            body.add(desc).height(130f).minWidth(0f).growX().padBottom(10f).row();
 
             Label statusLbl = body.add(proxyReady
                 ? "[#10b981]Discord proxy ready — or open directly on GitHub[]"
                 : "[#71717a]Discord proxy not configured yet. Use GitHub Issues or Copy Report.[]")
-                .left().wrap().minWidth(0f).padBottom(8f).get();
+                .left().wrap().minWidth(0f).growX().padBottom(12f).get();
+            body.row();
 
             body.table(btns -> {
-                btns.left().defaults().height(38f).padRight(6f);
-                btns.button(HotwireI18n.tr("hotwire.report.github", "Open on GitHub"), btnPrimaryStyle, () -> {
+                btns.left().defaults().height(42f).padRight(8f);
+                TextButton ghBtn = btns.button(HotwireI18n.tr("hotwire.report.github", "Open on GitHub"), btnPrimaryStyle, () -> {
                     BugReporter.openGitHubIssue(snap, msgHolder[0]);
                     statusLbl.setText("[#10b981]Opened pre-filled GitHub Issue in browser[]");
-                }).minWidth(150f);
+                }).minWidth(176f).get();
+                if(ghBtn.getLabel() != null) ghBtn.getLabel().setWrap(false);
 
                 TextButton discordBtn = btns.button(HotwireI18n.tr("hotwire.report.discord", "Send to Discord"), btnDefaultStyle, () -> {
                     statusLbl.setText("[#34d399]Sending report...[]");
                     BugReporter.sendToProxy(snap, msgHolder[0], statusLbl::setText);
-                }).minWidth(150f).get();
+                }).minWidth(176f).get();
+                if(discordBtn.getLabel() != null) discordBtn.getLabel().setWrap(false);
                 discordBtn.setDisabled(!proxyReady);
 
-                btns.button(HotwireI18n.tr("hotwire.report.copy", "Copy Report"), btnDefaultStyle, () -> {
+                TextButton copyBtn = btns.button(HotwireI18n.tr("hotwire.report.copy", "Copy Report"), btnDefaultStyle, () -> {
                     if(Core.app != null){
                         Core.app.setClipboardText(snap.toMarkdownReport(msgHolder[0]));
                         statusLbl.setText("[#10b981]Report copied to clipboard[]");
                     }
-                }).minWidth(120f);
-            }).left().row();
-        }).width(Math.min(620f, Core.graphics.getWidth() / Scl.scl() - 48f));
+                }).minWidth(148f).get();
+                if(copyBtn.getLabel() != null) copyBtn.getLabel().setWrap(false);
+            }).left().growX().row();
+        }).width(dialogW);
 
-        rd.buttons.button("@back", btnDefaultStyle, rd::hide).size(140f, 44f);
+        rd.buttons.button("@back", btnDefaultStyle, rd::hide).size(150f, 44f);
         rd.show();
     }
 }
