@@ -30,7 +30,7 @@ public final class BugReporter{
      * Optional default Cloudflare Worker endpoint (leave blank until deployed; NEVER put a raw
      * Discord webhook URL here). Users can also configure their own proxy in {@link #PROXY_SETTINGS_KEY}.
      */
-    public static final String DEFAULT_REPORT_PROXY_URL = "";
+    public static final String DEFAULT_REPORT_PROXY_URL = "https://live-mod-manager-reports.simussrozov.workers.dev";
 
     private static final int HTTP_TIMEOUT_MS = 12_000;
 
