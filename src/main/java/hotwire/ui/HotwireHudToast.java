@@ -48,7 +48,7 @@ public final class HotwireHudToast{
         Color accent = !res.success ? ACCENT_ERR : (res.worldReloadRecommended ? ACCENT_WARN : ACCENT_OK);
         String hex = !res.success ? "#ef4444" : (res.worldReloadRecommended ? "#f59e0b" : "#10b981");
 
-        showMessage("[" + hex + "]HotWire[]  [#f4f4f5]" + HotwireI18n.escapeMarkup(res.summary()) + "[]", accent);
+        showMessage("[" + hex + "]Live Mod Manager[]  [#f4f4f5]" + HotwireI18n.escapeMarkup(res.summary()) + "[]", accent);
     }
 
     public void showMessage(String markup, Color accent){

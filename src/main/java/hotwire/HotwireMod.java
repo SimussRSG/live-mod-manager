@@ -74,29 +74,29 @@ public class HotwireMod extends Mod{
 
         // 1. Main Menu button
         if(Vars.ui.menufrag != null){
-            Vars.ui.menufrag.addButton("HotWire", Icon.refresh, () -> dialog.show());
+            Vars.ui.menufrag.addButton("Live Mods", Icon.refresh, () -> dialog.show());
         }
 
         // 2. Standard Mods Dialog shortcut
         if(Vars.ui.mods != null && Vars.ui.mods.buttons != null){
-            Vars.ui.mods.buttons.button("HotWire", Icon.refresh, () -> {
+            Vars.ui.mods.buttons.button("Live Mods", Icon.refresh, () -> {
                 Vars.ui.mods.hide();
                 dialog.show();
-            }).size(170f, 64f);
+            }).size(180f, 64f);
         }
 
         // 3. Settings category
         if(Vars.ui.settings != null){
-            Vars.ui.settings.addCategory("HotWire", Icon.refresh, t -> {
+            Vars.ui.settings.addCategory("Live Mod Manager", Icon.refresh, t -> {
                 t.checkPref("hotwire-hotkey-f8", true);
                 t.checkPref("hotwire-toasts", true);
                 t.pref(new mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable.Setting("hotwire-open"){
                     @Override
                     public void add(mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable table){
-                        table.button(HotwireI18n.tr("hotwire.btn.open_manager", "Open HotWire Manager (F8)"), Icon.refresh, () -> {
+                        table.button(HotwireI18n.tr("hotwire.btn.open_manager", "Open Live Mod Manager (F8)"), Icon.refresh, () -> {
                             Vars.ui.settings.hide();
                             dialog.show();
-                        }).minWidth(280f).height(54f).pad(8f).row();
+                        }).minWidth(300f).height(54f).pad(8f).row();
                     }
                 });
             });

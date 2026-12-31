@@ -107,7 +107,7 @@ public final class HotwireDialog extends BaseDialog{
     private final ObjectMap<ModFilter, TextButton> filterButtons = new ObjectMap<>();
 
     public HotwireDialog(HotwireEngine engine){
-        super(HotwireI18n.tr("hotwire.title", "HotWire"), createDialogStyle());
+        super(HotwireI18n.tr("hotwire.title", "Live Mod Manager"), createDialogStyle());
         this.engine = engine;
         this.browseStatus = HotwireI18n.tr("hotwire.browse.status_idle", "[#a1a1aa]Reload index or search catalog[]");
         this.lastBanner = HotwireI18n.tr("hotwire.banner.ready", "[#10b981]Ready[] [#a1a1aa]— toggle, install, or hot-reload mods live. Press [#34d399]F8[] anytime[]");
@@ -137,7 +137,8 @@ public final class HotwireDialog extends BaseDialog{
         addCloseListener();
         buttons.margin(8f);
         buttons.defaults().height(48f);
-        iconTextButton(buttons, "@back", Icon.left, btnDefaultStyle, TEXT_SECONDARY, 20f, this::hide).minWidth(176f).height(48f);
+        iconTextButton(buttons, HotwireI18n.tr("hotwire.journal.report_bug", "Report Bug"), Icon.warning, btnDefaultStyle, ACCENT_WARN, 18f, this::showReportBugDialog).minWidth(176f).height(48f);
+        iconTextButton(buttons, "@back", Icon.left, btnDefaultStyle, TEXT_SECONDARY, 20f, this::hide).minWidth(164f).height(48f);
         iconTextButton(buttons, HotwireI18n.tr("hotwire.btn.install", "Install JAR/ZIP"), Icon.add, btnPrimaryStyle, ACCENT_FOCUS_SOFT, 20f, this::promptInstallLocal).minWidth(200f).height(48f);
         iconTextButton(buttons, HotwireI18n.tr("hotwire.btn.refresh", "Refresh"), Icon.refresh, btnDefaultStyle, TEXT_SECONDARY, 20f, this::rebuild).minWidth(144f).height(48f);
 
@@ -389,7 +390,7 @@ public final class HotwireDialog extends BaseDialog{
 
     private void promptInstallLocal(){
         FileChooser.open("zip", "jar")
-            .title(HotwireI18n.tr("hotwire.chooser.install", "HotWire — Install Mod"))
+            .title(HotwireI18n.tr("hotwire.chooser.install", "Live Mod Manager — Install Mod"))
             .submit(file -> {
                 HotOperationResult res = engine.hotInstall(file);
                 updateBanner(res);
@@ -399,7 +400,7 @@ public final class HotwireDialog extends BaseDialog{
 
     private void promptWatchExternal(){
         FileChooser.open("jar", "zip")
-            .title(HotwireI18n.tr("hotwire.chooser.watch_jar", "HotWire — Watch External JAR"))
+            .title(HotwireI18n.tr("hotwire.chooser.watch_jar", "Live Mod Manager — Watch External JAR"))
             .submit(file -> {
                 String label = "ext:" + file.nameWithoutExtension();
                 engine.devWatcher().watchExternalBuild(label, file);
@@ -461,7 +462,7 @@ public final class HotwireDialog extends BaseDialog{
         int clCount = engine.classLoaderRegistry().childCount();
         boolean isMpClient = Vars.net != null && Vars.net.client();
 
-        headerStatsLabel.setText("[#10b981]" + HotwireI18n.tr("hotwire.title", "HotWire") + "[]  [#71717a]v1.0.0[]  "
+        headerStatsLabel.setText("[#10b981]" + HotwireI18n.tr("hotwire.title", "Live Mod Manager") + "[]  [#71717a]v1.0.0[]  "
             + "[#a1a1aa]" + HotwireI18n.tr("hotwire.header.live", "Live") + " [#f4f4f5]" + liveCount + "/" + all.size + "[]  "
             + "[#a1a1aa]" + HotwireI18n.tr("hotwire.header.cl", "CL") + " [#f4f4f5]" + clCount + "[]"
             + (engine.devWatcher().isEnabled() ? "  [#34d399]" + HotwireI18n.tr("hotwire.header.dev", "Dev") + "[]" : "")
@@ -645,8 +646,8 @@ public final class HotwireDialog extends BaseDialog{
                 addFilterChip(filters, HotwireI18n.tr("hotwire.filter.faulted", "Faulted"), ModFilter.FAULTED);
             }).left().growX().row();
 
-            // Profiles & bulk actions strip (Package B #26)
-            tools.pane(paneStyle, profRow -> {
+            // Profiles & bulk actions strip with visible horizontal scroll arrows
+            scrollableRowWithArrows(tools, profRow -> {
                 profRow.left().defaults().height(28f).padRight(4f);
                 profRow.add("[#71717a]" + HotwireI18n.tr("hotwire.profiles.label", "Profiles:") + "[]").padRight(4f);
                 Seq<ModProfiles.Profile> profiles = ModProfiles.allProfiles();
@@ -698,7 +699,7 @@ public final class HotwireDialog extends BaseDialog{
                         refreshActiveView();
                     }).pad(0f, 10f, 0f, 10f);
                 }
-            }).height(36f).padTop(8f).minWidth(0f).growX().scrollY(false);
+            }, 36f).padTop(8f);
         }).growX().padBottom(8f).row();
 
         // Scrollable list container (rebuilt in-place without losing search focus or scroll offset)
@@ -980,7 +981,7 @@ public final class HotwireDialog extends BaseDialog{
 
                 actions.button(Icon.trash, imgBtnDangerStyle, 16f, () -> {
                     Vars.ui.showConfirm(
-                        HotwireI18n.tr("hotwire.mods.confirm_remove_title", "HotWire Remove"),
+                        HotwireI18n.tr("hotwire.mods.confirm_remove_title", "Remove Mod"),
                         HotwireI18n.trf("hotwire.mods.confirm_remove_msg", "Unload and delete ''{0}''?", mod.name),
                         () -> {
                             updateBanner(engine.hotRemove(mod.name));
@@ -1204,23 +1205,41 @@ public final class HotwireDialog extends BaseDialog{
         }).grow().scrollX(false).row();
     }
 
+    private Cell<Table> scrollableRowWithArrows(Table parent, arc.func.Cons<Table> contentBuilder, float height){
+        return parent.table(wrap -> {
+            ScrollPane[] paneRef = new ScrollPane[1];
+            wrap.button(Icon.left, imgBtnStyle, 14f, () -> {
+                if(paneRef[0] != null) paneRef[0].setScrollX(Math.max(0f, paneRef[0].getScrollX() - 200f));
+            }).size(28f, height - 4f).padRight(4f);
+
+            ScrollPane sp = wrap.pane(paneStyle, contentBuilder).height(height).minWidth(0f).growX().scrollY(false).get();
+            sp.setFadeScrollBars(false);
+            paneRef[0] = sp;
+
+            wrap.button(Icon.right, imgBtnStyle, 14f, () -> {
+                if(paneRef[0] != null) paneRef[0].setScrollX(Math.min(paneRef[0].getMaxX(), paneRef[0].getScrollX() + 200f));
+            }).size(28f, height - 4f).padLeft(4f);
+        }).minWidth(0f).growX();
+    }
+
     private void buildJournalTab(Table root){
         root.table(borderedRect(BG_SURFACE, BORDER_HAIRLINE, 1f, 0f, 0f), sel -> {
             sel.left().margin(12f);
             sel.add("[#a1a1aa]" + HotwireI18n.tr("hotwire.journal.inspect_mod", "Inspect Mod") + "[]").padRight(8f);
-            sel.pane(paneStyle, chips -> {
+            scrollableRowWithArrows(sel, chips -> {
                 chips.left().defaults().height(32f).padRight(4f);
                 Seq<LoadedMod> all = Vars.mods.getMods();
                 for(int i = 0; i < all.size; i++){
                     LoadedMod m = all.get(i);
                     if(HotwireEngine.SELF_MOD_NAME.equals(m.name)) continue;
                     boolean selected = m.name.equals(inspectedModName);
-                    chips.button(m.name, btnTabStyle, () -> {
+                    TextButton cb = chips.button(m.name, btnTabStyle, () -> {
                         inspectedModName = m.name;
                         rebuild();
-                    }).pad(0f, 12f, 0f, 12f).checked(selected);
+                    }).pad(0f, 12f, 0f, 12f).checked(selected).get();
+                    if(cb.getLabel() != null) cb.getLabel().setWrap(false);
                 }
-            }).height(40f).minWidth(0f).growX().scrollY(false);
+            }, 40f);
         }).growX().padBottom(8f).row();
 
         root.pane(paneStyle, p -> {
@@ -1321,19 +1340,21 @@ public final class HotwireDialog extends BaseDialog{
                 logBox.left().margin(12f);
                 logBox.table(lHdr -> {
                     lHdr.left();
-                    lHdr.add("[#a1a1aa]" + HotwireI18n.trf("hotwire.journal.audit_log", "Session Audit Log ({0})", engine.history().size) + "[]").left().growX();
-                    lHdr.button("ALL", btnTabStyle, () -> { journalLevelFilter = 0; rebuild(); }).height(28f).minWidth(54f).checked(journalLevelFilter == 0).padLeft(4f);
-                    lHdr.button("WARN", btnTabStyle, () -> { journalLevelFilter = 1; rebuild(); }).height(28f).minWidth(64f).checked(journalLevelFilter == 1).padLeft(4f);
-                    lHdr.button("ERR", btnTabStyle, () -> { journalLevelFilter = 2; rebuild(); }).height(28f).minWidth(54f).checked(journalLevelFilter == 2).padLeft(4f);
-                    lHdr.button(HotwireI18n.tr("hotwire.journal.export", "Export"), btnDefaultStyle, () -> {
+                    lHdr.add("[#a1a1aa]" + HotwireI18n.trf("hotwire.journal.audit_log", "Session Audit Log ({0})", engine.history().size) + "[]").left().minWidth(0f).growX();
+                    TextButton bAll = lHdr.button("ALL", btnTabStyle, () -> { journalLevelFilter = 0; rebuild(); }).height(34f).minWidth(68f).checked(journalLevelFilter == 0).padLeft(4f).get();
+                    TextButton bWarn = lHdr.button("WARN", btnTabStyle, () -> { journalLevelFilter = 1; rebuild(); }).height(34f).minWidth(82f).checked(journalLevelFilter == 1).padLeft(4f).get();
+                    TextButton bErr = lHdr.button("ERR", btnTabStyle, () -> { journalLevelFilter = 2; rebuild(); }).height(34f).minWidth(68f).checked(journalLevelFilter == 2).padLeft(4f).get();
+                    TextButton bExp = lHdr.button(HotwireI18n.tr("hotwire.journal.export", "Export"), btnDefaultStyle, () -> {
                         StringBuilder dump = new StringBuilder();
                         Seq<HotOperationResult> allH = engine.history();
                         for(int i = 0; i < allH.size; i++) dump.append(allH.get(i).summary()).append('\n');
                         if(Core.app != null) Core.app.setClipboardText(dump.toString());
                         setBannerText(HotwireI18n.tr("hotwire.journal.exported", "[#10b981]Session log copied to clipboard[]"));
-                    }).height(28f).minWidth(76f).padLeft(8f);
-                    lHdr.button(HotwireI18n.tr("hotwire.journal.report_bug", "Report Bug"), btnPrimaryStyle, this::showReportBugDialog)
-                        .height(28f).minWidth(104f).padLeft(6f);
+                    }).height(34f).minWidth(116f).padLeft(8f).get();
+                    if(bAll.getLabel() != null) bAll.getLabel().setWrap(false);
+                    if(bWarn.getLabel() != null) bWarn.getLabel().setWrap(false);
+                    if(bErr.getLabel() != null) bErr.getLabel().setWrap(false);
+                    if(bExp.getLabel() != null) bExp.getLabel().setWrap(false);
                 }).growX().row();
                 Seq<HotOperationResult> hist = engine.history();
                 if(hist.isEmpty()){
