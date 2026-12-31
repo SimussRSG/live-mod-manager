@@ -1,0 +1,10 @@
+name: zz-hotwire-stress-probe
+displayName: HotWire Stress Probe
+author: HotWire QA
+description: Temporary automated live GUI stress test probe (removed automatically after run).
+version: 1.0.0
+main: stress.HotwireStressProbe
+java: true
+minGameVersion: 160
+hidden: true
+dependencies: [hotwire]

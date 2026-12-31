@@ -1,0 +1,8 @@
+name: "dummy-java-mod"
+displayName: "Dummy Hot Java Mod"
+author: "HotWire Test"
+description: "Sample Java mod for verifying HotWire live load, unload, event cleanup, timer cleanup, and content re-indexing."
+version: "1.0.0"
+minGameVersion: "160"
+main: "dummyhot.DummyHotMod"
+java: true
