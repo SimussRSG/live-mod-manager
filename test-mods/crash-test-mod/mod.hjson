@@ -1,0 +1,8 @@
+name: "crash-test-mod"
+displayName: "Crash Test Mod"
+author: "HotWire Test"
+description: "Intentionally throws in init() to verify HotWire CrashGuard rollback."
+version: "1.0.0"
+minGameVersion: "160"
+main: "crashtest.CrashTestMod"
+java: true
