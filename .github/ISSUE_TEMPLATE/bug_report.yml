@@ -1,0 +1,41 @@
+name: Bug Report
+description: Report a crash, visual issue, or mod incompatibility
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: mindustry_version
+    attributes:
+      label: Mindustry version & OS
+      placeholder: "e.g. v160.9, Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: java_version
+    attributes:
+      label: Java / Launcher
+      placeholder: "e.g. Bundled Java 25 (default)"
+    validations:
+      required: false
+  - type: textarea
+    id: mods
+    attributes:
+      label: Enabled mods
+      placeholder: "Paste the list of enabled mods"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened & steps to reproduce
+      placeholder: "Describe what you clicked and what went wrong..."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Crash report / Journal log
+      placeholder: "Paste crashes/crash-report-*.txt, last_log.txt, or Journal -> Copy Log"
+      render: text
+    validations:
+      required: false

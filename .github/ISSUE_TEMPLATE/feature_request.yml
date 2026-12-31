@@ -1,0 +1,18 @@
+name: Feature Request
+description: Suggest an improvement or new idea
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Describe your idea
+      placeholder: "What would make Live Mod Manager better?"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Extra context (optional)
+    validations:
+      required: false
