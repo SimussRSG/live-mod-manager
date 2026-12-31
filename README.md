@@ -28,7 +28,7 @@ Normally, Mindustry closes and asks you to restart every time you toggle or inst
 
 ## How to open
 
-- Click **HotWire** in the Main Menu, inside the standard **Mods** dialog, or in **Settings**.
+- Click **Live Mods** in the Main Menu, inside the standard **Mods** dialog, or in **Settings** (`Live Mod Manager`).
 - Or press **`F8`** anytime (even in-game).
 - Press **`Ctrl+F`** inside the manager to jump to the search bar.
 
