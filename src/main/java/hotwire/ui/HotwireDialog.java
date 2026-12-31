@@ -110,7 +110,7 @@ public final class HotwireDialog extends BaseDialog{
         super(HotwireI18n.tr("hotwire.title", "Live Mod Manager"), createDialogStyle());
         this.engine = engine;
         this.browseStatus = HotwireI18n.tr("hotwire.browse.status_idle", "[#a1a1aa]Reload index or search catalog[]");
-        this.lastBanner = HotwireI18n.tr("hotwire.banner.ready", "[#10b981]Ready[] [#a1a1aa]— toggle, install, or hot-reload mods live. Press [#34d399]F8[] anytime[]");
+        this.lastBanner = "[#10b981]Ready[] [#a1a1aa]— toggle, install, or hot-reload mods live. Press [#34d399]" + HotwireI18n.escapeMarkup(HotkeyConfig.formatBinding()) + "[] anytime[]";
 
         this.btnDefaultStyle = createButtonStyle(BG_CARD, BORDER_HAIRLINE, BG_ELEVATED_HOVER, BORDER_STRONG, BG_SURFACE, BORDER_OK, TEXT_PRIMARY, TEXT_PRIMARY);
         this.btnPrimaryStyle = createButtonStyle(BG_OK_SOFT, BORDER_OK, BG_OK_SOFT_HOVER, ACCENT_OK, BG_SURFACE, ACCENT_FOCUS, ACCENT_FOCUS_SOFT, TEXT_PRIMARY);

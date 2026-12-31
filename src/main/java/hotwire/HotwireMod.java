@@ -88,12 +88,60 @@ public class HotwireMod extends Mod{
         // 3. Settings category
         if(Vars.ui.settings != null){
             Vars.ui.settings.addCategory("Live Mod Manager", Icon.refresh, t -> {
-                t.checkPref("hotwire-hotkey-f8", true);
+                t.checkPref(HotkeyConfig.KEY_ENABLED, true);
                 t.checkPref("hotwire-toasts", true);
+                t.pref(new mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable.Setting("hotwire-hotkey-bind"){
+                    @Override
+                    public void add(mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable table){
+                        table.table(row -> {
+                            row.left();
+                            row.add("Hotkey: ").padRight(8f);
+                            arc.scene.ui.TextButton[] btnRef = new arc.scene.ui.TextButton[1];
+                            arc.scene.ui.TextButton bindBtn = row.button(HotkeyConfig.formatBinding(), () -> {
+                                if(HotkeyConfig.isCapturing()){
+                                    HotkeyConfig.setCapturing(false);
+                                    btnRef[0].setText(HotkeyConfig.formatBinding());
+                                    return;
+                                }
+                                HotkeyConfig.setCapturing(true);
+                                btnRef[0].setText("Press key... (Esc cancel)");
+                            }).minWidth(200f).height(44f).padRight(6f).get();
+                            btnRef[0] = bindBtn;
+
+                            row.button("Reset", () -> {
+                                HotkeyConfig.setCapturing(false);
+                                HotkeyConfig.reset();
+                                bindBtn.setText(HotkeyConfig.formatBinding());
+                            }).minWidth(88f).height(44f);
+
+                            bindBtn.update(() -> {
+                                if(!HotkeyConfig.isCapturing() || Core.input == null) return;
+                                if(Core.input.keyTap(KeyCode.escape)){
+                                    HotkeyConfig.setCapturing(false);
+                                    bindBtn.setText(HotkeyConfig.formatBinding());
+                                    return;
+                                }
+                                for(KeyCode k : KeyCode.values()){
+                                    if(k == KeyCode.unknown || k == KeyCode.anyKey || k == KeyCode.unset || k == KeyCode.escape) continue;
+                                    if(HotkeyConfig.isModifier(k)) continue;
+                                    // Skip mouse buttons
+                                    if(k == KeyCode.mouseLeft || k == KeyCode.mouseRight || k == KeyCode.mouseMiddle
+                                        || k == KeyCode.mouseBack || k == KeyCode.mouseForward) continue;
+                                    if(Core.input.keyTap(k)){
+                                        HotkeyConfig.save(k, Core.input.shift(), Core.input.ctrl(), Core.input.alt());
+                                        HotkeyConfig.setCapturing(false);
+                                        bindBtn.setText(HotkeyConfig.formatBinding());
+                                        break;
+                                    }
+                                }
+                            });
+                        }).pad(6f).row();
+                    }
+                });
                 t.pref(new mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable.Setting("hotwire-open"){
                     @Override
                     public void add(mindustry.ui.dialogs.SettingsMenuDialog.SettingsTable table){
-                        table.button(HotwireI18n.tr("hotwire.btn.open_manager", "Open Live Mod Manager (F8)"), Icon.refresh, () -> {
+                        table.button(HotwireI18n.tr("hotwire.btn.open_manager", "Open Live Mod Manager"), Icon.refresh, () -> {
                             Vars.ui.settings.hide();
                             dialog.show();
                         }).minWidth(300f).height(54f).pad(8f).row();
@@ -102,11 +150,10 @@ public class HotwireMod extends Mod{
             });
         }
 
-        // 4. Global F8 hotkey (works from Main Menu and in-game when not typing in a text field)
+        // 4. Global rebindable hotkey (default: Shift + \)
         Events.run(Trigger.update, () -> {
-            if(Core.settings != null && !Core.settings.getBool("hotwire-hotkey-f8", true)) return;
             if(Core.scene != null && Core.scene.getKeyboardFocus() instanceof TextField) return;
-            if(Core.input != null && Core.input.keyTap(KeyCode.f8)){
+            if(HotkeyConfig.isTriggered()){
                 if(dialog.isShown()){
                     dialog.hide();
                 }else{
