@@ -37,7 +37,7 @@ Normally, Mindustry closes and asks you to restart every time you toggle or inst
 
 ## Installation
 
-1. Download **`live-mod-manager-1.0.1.jar`** from the [Releases](https://github.com/SimussRSG/live-mod-manager/releases/latest) page.
+1. Download **`live-mod-manager-1.0.2.jar`** from the [Releases](https://github.com/SimussRSG/live-mod-manager/releases/latest) page.
 2. Put it in your Mindustry `mods/` folder (or import it via the in-game Mods menu).
 3. Launch Mindustry once — from then on, you can manage mods live!
 
@@ -60,7 +60,7 @@ Normally, Mindustry closes and asks you to restart every time you toggle or inst
 **Live Mod Manager** позволяет включать, выключать, перезагружать и скачивать моды в **Mindustry** прямо во время работы игры — без постоянных перезапусков.
 
 - **Только для ПК** (`Mindustry v160.9+`, Java 25). На Android/iOS не работает.
-- **Установка:** скачайте `live-mod-manager-1.0.1.jar` из раздела [Releases](https://github.com/SimussRSG/live-mod-manager/releases/latest) и положите в папку `mods/`.
+- **Установка:** скачайте `live-mod-manager-1.0.2.jar` из раздела [Releases](https://github.com/SimussRSG/live-mod-manager/releases/latest) и положите в папку `mods/`.
 - **Открыть:** кнопка **Live Mods** в главном меню, в окне модов, в настройках или клавиша **`Shift + \`** (перебиндивается в **Настройки → Live Mod Manager**, `Ctrl+F` — поиск).
 - **Безопасность:** в мультиплеере контент-моды блокируются от переключения, а при отключении контент-мода во время матча игра аккуратно выходит в меню, чтобы не крашнуться.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.2 (2026-12-31)
+
+- Added post-`ClientLoadEvent` listener adoption so `CrashGuard` also wraps event listeners registered *inside* `ClientLoadEvent` (e.g. `Informatis v1.9.3` `WaveWindow` `NoSuchMethodError` on `WorldLoadEvent`), quarantining incompatible mods instead of crashing to desktop.
+- Rebindable hotkey now defaults to **`Shift + \`** (configurable in **Settings → Live Mod Manager**, with `Reset` button and `Esc` cancel).
+
 ## v1.0.1 (2026-12-31)
 
 UI polish, unified branding, built-in bug reporting, and repo cleanup.

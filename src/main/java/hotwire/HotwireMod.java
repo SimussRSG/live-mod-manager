@@ -51,7 +51,12 @@ public class HotwireMod extends Mod{
 
             Events.on(ClientLoadEvent.class, e -> {
                 engine.markClientLoaded();
-                Core.app.post(this::installUi);
+                Core.app.post(() -> {
+                    // Adopt any listeners registered INSIDE ClientLoadEvent (e.g. Informatis WaveWindow -> WorldLoadEvent)
+                    // so CrashGuard isolates late incompatible-API crashes instead of crashing to desktop.
+                    engine.adoptStartupModListeners();
+                    installUi();
+                });
             });
             if(Vars.ui.menufrag != null){
                 Core.app.post(this::installUi);
@@ -162,6 +167,6 @@ public class HotwireMod extends Mod{
             }
         });
 
-        Log.info("[HotWire] UI hooks registered (Main Menu + Mods Dialog + Settings + F8 Hotkey + HUD Toast).");
+        Log.info("[HotWire] UI hooks registered (Main Menu + Mods Dialog + Settings + Rebindable Hotkey + HUD Toast).");
     }
 }
