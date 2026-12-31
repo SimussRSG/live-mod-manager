@@ -43,6 +43,7 @@ public final class RegistryRestorer{
     private static final Field fTechTreeContext = optField(TechTree.class, "context");
     private static final Field fSoundsIdToSound = optField(Sounds.class, "idToSound");
     private static final Field fSoundsSoundToId = optField(Sounds.class, "soundToId");
+    private static final Field fFloorRendererCache = optField(FloorRenderer.class, "cache");
 
     private final Map<Field, Music> baselineMusics = new HashMap<>();
     private final Map<Field, Sound> baselineSounds = new HashMap<>();
@@ -398,8 +399,37 @@ public final class RegistryRestorer{
             CacheLayer[] next = kept.toArray(CacheLayer.class);
             for(int i = 0; i < next.length; i++) next[i].id = i;
             CacheLayer.all = next;
+            resyncFloorRendererCache();
         }
         return removed;
+    }
+
+    /**
+     * Reallocates {@code FloorRenderer.cache} synchronously if {@code CacheLayer.all.length}
+     * changed after hot-enabling or hot-disabling content mods. Without this, the very next
+     * {@code FloorRenderer.drawLayer()} frame throws {@code ArrayIndexOutOfBoundsException}.
+     */
+    public static boolean resyncFloorRendererCache(){
+        if(Vars.headless || Vars.renderer == null || Vars.renderer.blocks == null || Vars.renderer.blocks.floor == null){
+            return false;
+        }
+        if(CacheLayer.all == null || fFloorRendererCache == null) return false;
+        try{
+            FloorRenderer floor = Vars.renderer.blocks.floor;
+            Object raw = fFloorRendererCache.get(floor);
+            if(raw instanceof Object[][][] cache && cache.length > 0 && cache[0] != null && cache[0].length > 0 && cache[0][0] != null){
+                int oldLen = cache[0][0].length;
+                int newLen = CacheLayer.all.length;
+                if(oldLen != newLen){
+                    floor.reload();
+                    Log.info("[HotWire] Resynced FloorRenderer cache layers (@ -> @).", oldLen, newLen);
+                    return true;
+                }
+            }
+        }catch(Throwable t){
+            Log.warn("[HotWire][Teardown] Failed resyncing FloorRenderer cache: @", t.getMessage());
+        }
+        return false;
     }
 
     public static int unwindSaveCustomChunks(String modName, ClassLoader modLoader){

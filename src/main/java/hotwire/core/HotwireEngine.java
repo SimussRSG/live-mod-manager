@@ -426,6 +426,7 @@ public final class HotwireEngine{
                             contentSwapper.initializeNewContent(be.rec.contents, be.warnings);
                         });
                     }
+                    RegistryRestorer.resyncFloorRendererCache();
 
                     if(be.fault != null){
                         rollbackFailedEnable(be.fresh, be.rec, be.fault, be.jsSnap, be.uiSnap);
@@ -483,6 +484,7 @@ public final class HotwireEngine{
                     be.fault = replayTargetedLifecycleEvents(be.fresh.name, allNewEvents, true, true, true);
                     journal.commitDiff(be.fresh.name, beforeReplay, crashGuard);
                 }
+                RegistryRestorer.resyncFloorRendererCache();
 
                 if(be.fault == null && be.rec.contents.size > contentBeforeInit){
                     Seq<Content> lateContent = new Seq<>();
@@ -1020,6 +1022,7 @@ public final class HotwireEngine{
                     contentSwapper.initializeNewContent(rec.contents, warnings);
                 });
             }
+            RegistryRestorer.resyncFloorRendererCache();
 
             // 5b. Finish MultiPacker: run createIcons(packer) + AtlasPackEvent, flush to GPU, bind final regions!
             int spritesLoaded = 0;
@@ -1051,6 +1054,7 @@ public final class HotwireEngine{
                 fault = replayTargetedLifecycleEvents(fresh.name, allNewEvents, true, true, true);
                 journal.commitDiff(fresh.name, beforeReplay, crashGuard);
             }
+            RegistryRestorer.resyncFloorRendererCache();
 
             // Bind GPU AtlasRegions onto any late-created content registered during mod.init() or ClientLoadEvent
             if(fault == null && rec.contents.size > contentBeforeInit){

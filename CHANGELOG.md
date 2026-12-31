@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.3 (2026-12-31)
+
+- Fixed `ArrayIndexOutOfBoundsException` in `FloorRenderer.drawLayer()` when hot-enabling or hot-disabling content mods that modify `CacheLayer.all` (e.g. `asthosus`, `azimut`, `new-horizon`) by synchronously resyncing `FloorRenderer.cache` via `RegistryRestorer.resyncFloorRendererCache()`.
+- Added a VRAM size warning in `AtlasHotPatcher` when the stitched unified `FloorRenderer` texture exceeds 256 MB.
+
 ## v1.0.2 (2026-12-31)
 
 - Added post-`ClientLoadEvent` listener adoption so `CrashGuard` also wraps event listeners registered *inside* `ClientLoadEvent` (e.g. `Informatis v1.9.3` `WaveWindow` `NoSuchMethodError` on `WorldLoadEvent`), quarantining incompatible mods instead of crashing to desktop.

@@ -759,6 +759,12 @@ public final class AtlasHotPatcher{
                 continue;
             }
 
+            long estBytes = (long)newW * (long)newH * 4L;
+            if(estBytes > 256L * 1024L * 1024L){
+                Log.warn("[HotWire][Atlas] Unified FloorRenderer texture is large (@x@, ~@ MB VRAM).",
+                    newW, newH, estBytes / (1024L * 1024L));
+            }
+
             Pixmap oldPix = readTextureToPixmap(currentEnvTex);
             if(oldPix == null){
                 Log.warn("[HotWire][Atlas] Failed reading current FloorRenderer environment texture (@x@) for stitching.", ow, oh);
@@ -1155,8 +1161,11 @@ public final class AtlasHotPatcher{
         if(Vars.headless || Core.app == null) return;
         Core.app.post(() -> {
             try{
+                boolean resynced = RegistryRestorer.resyncFloorRendererCache();
                 if(Vars.state != null && Vars.state.isGame() && Vars.renderer != null && Vars.renderer.blocks != null){
-                    Vars.renderer.blocks.floor.reload();
+                    if(!resynced){
+                        Vars.renderer.blocks.floor.reload();
+                    }
                     Vars.renderer.blocks.reload();
                 }
             }catch(Throwable ignored){
