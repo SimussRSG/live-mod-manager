@@ -70,18 +70,36 @@ export default {
     const mindustry = clamp(data.mindustryVersion, 80) || "unknown";
     const os = clamp(data.os, 80) || "unknown";
     const java = clamp(data.javaVersion, 80) || "unknown";
+    const lmmVer = clamp(data.lmmVersion, 40) || "1.0.0";
+    const gameState = clamp(data.gameState, 80) || "unknown";
+    const memory = clamp(data.memory, 60) || "unknown";
+    const gpu = clamp(data.gpu, 120) || "unknown";
+    const locale = clamp(data.locale, 32) || "unknown";
+    const clCount = clamp(String(data.clCount ?? "?"), 16);
+    const quarantined = clamp(data.quarantined, 250) || "none";
     const modCount = clamp(String(data.modCount ?? "?"), 16);
+    const disabledCount = clamp(String(data.disabledCount ?? "0"), 16);
     const enabledMods = clamp(data.enabledMods, 900) || "(none)";
-    const log = clamp(data.log, 1000);
+    const recentOps = clamp(data.recentOps, 900);
+    const log = clamp(data.log, 950);
 
     const fields = [
       { name: "Mindustry", value: mindustry, inline: true },
       { name: "OS", value: os, inline: true },
       { name: "Java", value: java, inline: true },
-      { name: `Enabled mods (${modCount})`, value: "```\n" + enabledMods + "\n```", inline: false },
+      { name: "State", value: gameState, inline: true },
+      { name: "Memory (heap)", value: memory, inline: true },
+      { name: "Locale / Mod", value: `${locale} · v${lmmVer}`, inline: true },
+      { name: "GPU", value: gpu, inline: true },
+      { name: "ClassLoaders", value: clCount, inline: true },
+      { name: "Quarantined", value: quarantined, inline: true },
+      { name: `Enabled mods (${modCount}) · Disabled (${disabledCount})`, value: "```\n" + enabledMods + "\n```", inline: false },
     ];
+    if (recentOps) {
+      fields.push({ name: "Recent actions", value: "```\n" + recentOps + "\n```", inline: false });
+    }
     if (log) {
-      fields.push({ name: "Log / Stacktrace", value: "```\n" + log + "\n```", inline: false });
+      fields.push({ name: "Log / Stacktrace / Latest crash", value: "```\n" + log + "\n```", inline: false });
     }
 
     const discordPayload = {
