@@ -1332,6 +1332,8 @@ public final class HotwireDialog extends BaseDialog{
                         if(Core.app != null) Core.app.setClipboardText(dump.toString());
                         setBannerText(HotwireI18n.tr("hotwire.journal.exported", "[#10b981]Session log copied to clipboard[]"));
                     }).height(28f).minWidth(76f).padLeft(8f);
+                    lHdr.button(HotwireI18n.tr("hotwire.journal.report_bug", "Report Bug"), btnPrimaryStyle, this::showReportBugDialog)
+                        .height(28f).minWidth(104f).padLeft(6f);
                 }).growX().row();
                 Seq<HotOperationResult> hist = engine.history();
                 if(hist.isEmpty()){
@@ -1354,5 +1356,58 @@ public final class HotwireDialog extends BaseDialog{
                 }
             }).growX().row();
         }).grow().scrollX(false).row();
+    }
+
+    private void showReportBugDialog(){
+        BugReporter.Snapshot snap = BugReporter.captureSnapshot(engine, inspectedModName);
+        BaseDialog rd = new BaseDialog(HotwireI18n.tr("hotwire.report.title", "Report Bug"), createDialogStyle());
+        rd.titleTable.setBackground(solidRect(BG_SURFACE, 0f, 0f));
+        rd.titleTable.margin(8f, 12f, 4f, 12f);
+        rd.title.setColor(TEXT_PRIMARY);
+        rd.addCloseListener();
+
+        String[] msgHolder = {""};
+        boolean proxyReady = BugReporter.isValidProxyUrl(BugReporter.getProxyUrl());
+
+        rd.cont.table(borderedRect(BG_WINDOW, BORDER_HAIRLINE, 1f, 0f, 0f), body -> {
+            body.left().margin(12f).defaults().growX();
+            body.add("[#a1a1aa]Mindustry: [#f4f4f5]" + HotwireI18n.escapeMarkup(snap.mindustryVersion)
+                + "[]  |  [#a1a1aa]Mods: [#f4f4f5]" + snap.modCount + "[]  |  [#a1a1aa]OS: [#f4f4f5]" + HotwireI18n.escapeMarkup(snap.os) + "[]")
+                .left().wrap().minWidth(0f).padBottom(8f).row();
+
+            TextArea desc = new TextArea("", fieldStyle);
+            desc.setMessageText(HotwireI18n.tr("hotwire.report.placeholder", "What happened? Steps to reproduce..."));
+            desc.changed(() -> msgHolder[0] = desc.getText());
+            body.add(desc).height(110f).padBottom(8f).row();
+
+            Label statusLbl = body.add(proxyReady
+                ? "[#10b981]Discord proxy ready — or open directly on GitHub[]"
+                : "[#71717a]Discord proxy not configured yet. Use GitHub Issues or Copy Report.[]")
+                .left().wrap().minWidth(0f).padBottom(8f).get();
+
+            body.table(btns -> {
+                btns.left().defaults().height(38f).padRight(6f);
+                btns.button(HotwireI18n.tr("hotwire.report.github", "Open on GitHub"), btnPrimaryStyle, () -> {
+                    BugReporter.openGitHubIssue(snap, msgHolder[0]);
+                    statusLbl.setText("[#10b981]Opened pre-filled GitHub Issue in browser[]");
+                }).minWidth(150f);
+
+                TextButton discordBtn = btns.button(HotwireI18n.tr("hotwire.report.discord", "Send to Discord"), btnDefaultStyle, () -> {
+                    statusLbl.setText("[#34d399]Sending report...[]");
+                    BugReporter.sendToProxy(snap, msgHolder[0], statusLbl::setText);
+                }).minWidth(150f).get();
+                discordBtn.setDisabled(!proxyReady);
+
+                btns.button(HotwireI18n.tr("hotwire.report.copy", "Copy Report"), btnDefaultStyle, () -> {
+                    if(Core.app != null){
+                        Core.app.setClipboardText(snap.toMarkdownReport(msgHolder[0]));
+                        statusLbl.setText("[#10b981]Report copied to clipboard[]");
+                    }
+                }).minWidth(120f);
+            }).left().row();
+        }).width(Math.min(620f, Core.graphics.getWidth() / Scl.scl() - 48f));
+
+        rd.buttons.button("@back", btnDefaultStyle, rd::hide).size(140f, 44f);
+        rd.show();
     }
 }
