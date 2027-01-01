@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.4 (2027-01-01)
+
+- Fixed vanilla floor/wall textures breaking or turning black after hot-loading environment content mods:
+  - Immediately syncs `FloorRenderer`'s cached `texture` and `error` fields to the newly stitched unified texture (`RegistryRestorer.syncFloorRendererTexture()`).
+  - Reloads vanilla content whose regions moved onto the new unified texture so copied `TextureRegion`s (e.g. `edgeRegions`) never keep stale UVs or references to the disposed previous texture.
+  - Preserves exact GL state (`Blending.disabled` + clear `mixcol`) when reading the previous environment texture via offscreen `FrameBuffer`.
+  - Prevents `unloadModSprites` from replacing live `FloorRenderer` environment regions with regions from the separate `vanillaAtlas` `Texture` object (which caused `env-error` tiles).
+- Cleaned up the startup log line in `HotwireMod` (removed hardcoded `v1.0.0`).
+
 ## v1.0.3 (2026-12-31)
 
 - Fixed `ArrayIndexOutOfBoundsException` in `FloorRenderer.drawLayer()` when hot-enabling or hot-disabling content mods that modify `CacheLayer.all` (e.g. `asthosus`, `azimut`, `new-horizon`) by synchronously resyncing `FloorRenderer.cache` via `RegistryRestorer.resyncFloorRendererCache()`.

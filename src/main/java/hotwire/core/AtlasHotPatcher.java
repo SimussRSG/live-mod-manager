@@ -792,6 +792,8 @@ public final class AtlasHotPatcher{
                 if(composite != null) composite.dispose();
             }
 
+            // Track names of live regions moved to mergedTex so vanilla Blocks/Floors reload any copied TextureRegions
+            ObjectSet<String> movedRegionNames = new ObjectSet<>();
             // Rescale all live regions currently on currentEnvTex (vanilla + previously stitched mods + env-error!)
             float su = (float)ow / newW;
             float sv = (float)oh / newH;
@@ -805,6 +807,7 @@ public final class AtlasHotPatcher{
                     r.v *= sv;
                     r.v2 *= sv;
                     r.texture = mergedTex;
+                    if(r.name != null) movedRegionNames.add(r.name);
                 }
             }
             for(AtlasRegion r : liveAtlas.getRegionMap().values()){
@@ -814,6 +817,7 @@ public final class AtlasHotPatcher{
                     r.v *= sv;
                     r.v2 *= sv;
                     r.texture = mergedTex;
+                    if(r.name != null) movedRegionNames.add(r.name);
                 }
             }
 
@@ -842,6 +846,15 @@ public final class AtlasHotPatcher{
             unifiedEnvTexture = mergedTex;
             currentEnvTex = mergedTex;
 
+            // Immediately sync FloorRenderer's cached texture/error fields so it never samples the disposed texture
+            // even while in the main menu or between hot-loads.
+            RegistryRestorer.syncFloorRendererTexture(mergedTex, liveAtlas.has("env-error") ? liveAtlas.find("env-error") : null);
+            // Reload vanilla content whose sprites moved onto mergedTex so copied TextureRegions (edgeRegions, etc.)
+            // never keep stale UVs or references to the disposed previous texture.
+            if(!movedRegionNames.isEmpty()){
+                refreshVanillaVisuals(movedRegionNames);
+            }
+
             Log.info("[HotWire][Atlas] Stitched environment page (+@x@) into unified FloorRenderer texture (@x@).",
                 usedW, usedH, newW, newH);
         }
@@ -862,6 +875,8 @@ public final class AtlasHotPatcher{
         arc.graphics.gl.FrameBuffer fbo = null;
         arc.math.Mat prevProj = new arc.math.Mat(arc.graphics.g2d.Draw.proj());
         Color prevColor = new Color(arc.graphics.g2d.Draw.getColor());
+        Color prevMix = new Color(arc.graphics.g2d.Draw.getMixColor());
+        arc.graphics.Blending prevBlend = arc.graphics.g2d.Draw.getBlend();
         try{
             arc.graphics.g2d.Draw.flush();
             fbo = new arc.graphics.gl.FrameBuffer(w, h, false);
@@ -869,6 +884,8 @@ public final class AtlasHotPatcher{
             arc.graphics.Gl.clearColor(0f, 0f, 0f, 0f);
             arc.graphics.Gl.clear(arc.graphics.Gl.colorBufferBit);
             arc.graphics.g2d.Draw.proj().setOrtho(0f, 0f, w, h);
+            arc.graphics.g2d.Draw.blend(arc.graphics.Blending.disabled);
+            arc.graphics.g2d.Draw.mixcol(Color.clear, 0f);
             arc.graphics.g2d.Draw.color(Color.white);
             TextureRegion full = new TextureRegion(tex);
             full.set(0f, 0f, 1f, 1f);
@@ -879,6 +896,8 @@ public final class AtlasHotPatcher{
             Log.warn("[HotWire][Atlas] readTextureToPixmap failed (@x@): @", w, h, t.getMessage());
             return null;
         }finally{
+            arc.graphics.g2d.Draw.blend(prevBlend);
+            arc.graphics.g2d.Draw.mixcol(prevMix, prevMix.a);
             arc.graphics.g2d.Draw.proj(prevProj);
             arc.graphics.g2d.Draw.color(prevColor);
             if(fbo != null){
@@ -1064,6 +1083,13 @@ public final class AtlasHotPatcher{
                                 String regionName = stripDots(baseName);
 
                                 if(!otherOverrides.contains(regionName) && vanilla.has(regionName)){
+                                    AtlasRegion curLive = regionMap.get(regionName);
+                                    Texture grassTex = Core.atlas.has("grass1") ? Core.atlas.find("grass1").texture : null;
+                                    // Never replace a FloorRenderer environment region with a region from vanillaAtlas's
+                                    // separate Texture object — FloorRenderBatch discards any texture != grass1.texture (env-error!).
+                                    if(curLive != null && grassTex != null && curLive.texture == grassTex){
+                                        continue;
+                                    }
                                     AtlasRegion vanillaReg = vanilla.find(regionName);
                                     regionMap.put(regionName, vanillaReg);
                                     if(vanillaReg.texture != null){

@@ -30,7 +30,7 @@ public class HotwireMod extends Mod{
     }
 
     public HotwireMod(){
-        Log.info("[HotWire] Mod v1.0.0 constructed (Desktop JVM live mod manager).");
+        Log.info("[HotWire] Live Mod Manager constructed (Desktop JVM).");
     }
 
     @Override

@@ -44,6 +44,8 @@ public final class RegistryRestorer{
     private static final Field fSoundsIdToSound = optField(Sounds.class, "idToSound");
     private static final Field fSoundsSoundToId = optField(Sounds.class, "soundToId");
     private static final Field fFloorRendererCache = optField(FloorRenderer.class, "cache");
+    private static final Field fFloorRendererTexture = optField(FloorRenderer.class, "texture");
+    private static final Field fFloorRendererError = optField(FloorRenderer.class, "error");
 
     private final Map<Field, Music> baselineMusics = new HashMap<>();
     private final Map<Field, Sound> baselineSounds = new HashMap<>();
@@ -430,6 +432,28 @@ public final class RegistryRestorer{
             Log.warn("[HotWire][Teardown] Failed resyncing FloorRenderer cache: @", t.getMessage());
         }
         return false;
+    }
+
+    /**
+     * Updates {@code FloorRenderer}'s cached {@code texture} and {@code error} references immediately
+     * when {@code AtlasHotPatcher} stitches a new unified environment texture, preventing stale or
+     * disposed texture binding between reloads (including while in the main menu).
+     */
+    public static void syncFloorRendererTexture(arc.graphics.Texture tex, TextureRegion errorRegion){
+        if(Vars.headless || Vars.renderer == null || Vars.renderer.blocks == null || Vars.renderer.blocks.floor == null){
+            return;
+        }
+        try{
+            FloorRenderer floor = Vars.renderer.blocks.floor;
+            if(tex != null && fFloorRendererTexture != null){
+                fFloorRendererTexture.set(floor, tex);
+            }
+            if(errorRegion != null && fFloorRendererError != null){
+                fFloorRendererError.set(floor, errorRegion);
+            }
+        }catch(Throwable t){
+            Log.warn("[HotWire][Teardown] Failed syncing FloorRenderer texture: @", t.getMessage());
+        }
     }
 
     public static int unwindSaveCustomChunks(String modName, ClassLoader modLoader){
