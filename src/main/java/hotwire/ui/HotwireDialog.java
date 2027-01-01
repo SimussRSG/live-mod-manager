@@ -916,7 +916,33 @@ public final class HotwireDialog extends BaseDialog{
             card.table(actions -> {
                 actions.right().defaults().height(36f).padLeft(4f);
                 if(isSelf){
-                    actions.add("[#71717a]" + HotwireI18n.tr("hotwire.mods.protected", "Protected") + "[]").padRight(8f);
+                    String selfLabel = active
+                        ? HotwireI18n.tr("hotwire.mods.disable", "Disable")
+                        : HotwireI18n.tr("hotwire.mods.enable", "Enable");
+                    iconTextButton(actions,
+                        selfLabel,
+                        active ? Icon.pause : Icon.play,
+                        active ? btnDefaultStyle : btnPrimaryStyle,
+                        active ? TEXT_SECONDARY : ACCENT_FOCUS_SOFT,
+                        16f,
+                        () -> {
+                            updateBanner(active ? engine.hotDisable(mod.name) : engine.hotEnable(mod.name));
+                            refreshActiveView();
+                        }).minWidth(148f);
+                    ImageButton delSelf = actions.button(Icon.trash, imgBtnStyle, 16f, () -> {
+                        if(Vars.ui != null){
+                            Vars.ui.showConfirm(
+                                "Remove Live Mod Manager",
+                                "Remove Live Mod Manager? It will be deleted now (or on exit if locked) and finish unloading after restart.",
+                                () -> {
+                                    updateBanner(engine.hotRemove(mod.name));
+                                    refreshActiveView();
+                                }
+                            );
+                        }
+                    }).size(36f).get();
+                    if(delSelf.getImageCell() != null) delSelf.getImageCell().size(18f);
+                    delSelf.getImage().setScaling(Scaling.fit);
                     return;
                 }
 

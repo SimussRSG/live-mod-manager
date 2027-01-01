@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.1 (2027-01-01)
+
+- **Removed disable/delete block on Live Mod Manager itself:**
+  - Players can now disable or remove **Live Mod Manager** normally from both Mindustry's built-in **Mods** dialog and Live Mod Manager's own card (no more `"Protected"` lock).
+  - Disabling sets `mod-hotwire-enabled = false` and marks restart required (`requiresReload = true` only for self).
+  - Removing deletes the archive immediately (or schedules `deleteOnExit()` if Windows locks the running JAR) and triggers the standard Mindustry restart prompt.
+
 ## v1.1.0 (2027-01-01)
 
 Major systemic stability upgrade covering all 6 core protection layers:

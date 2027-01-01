@@ -850,7 +850,16 @@ public final class HotwireEngine{
     public HotOperationResult hotEnable(String modName){
         long start = System.currentTimeMillis();
         if(SELF_MOD_NAME.equals(modName)){
-            HotOperationResult r = HotOperationResult.fail("ENABLE", modName, "Cannot hot-toggle HotWire itself.", null).build();
+            if(Core.settings != null){
+                Core.settings.put("mod-" + modName + "-enabled", true);
+            }
+            LoadedMod self = findMod(modName);
+            if(self != null) self.state = ModState.enabled;
+            if(mods instanceof HotwireModsProxy proxy) proxy.markSelfPendingRestart();
+            HotOperationResult r = HotOperationResult.ok("ENABLE", modName)
+                .durationMs(System.currentTimeMillis() - start)
+                .warn("Restart Mindustry to reload Live Mod Manager.")
+                .build();
             recordHistory(r);
             return r;
         }
@@ -1144,7 +1153,16 @@ public final class HotwireEngine{
     private HotOperationResult hotDisableInternal(String modName, boolean createDisabledShell){
         long start = System.currentTimeMillis();
         if(SELF_MOD_NAME.equals(modName)){
-            HotOperationResult r = HotOperationResult.fail("DISABLE", modName, "Cannot hot-unload HotWire itself.", null).build();
+            if(Core.settings != null){
+                Core.settings.put("mod-" + modName + "-enabled", false);
+            }
+            LoadedMod self = findMod(modName);
+            if(self != null) self.state = ModState.disabled;
+            if(mods instanceof HotwireModsProxy proxy) proxy.markSelfPendingRestart();
+            HotOperationResult r = HotOperationResult.ok("DISABLE", modName)
+                .durationMs(System.currentTimeMillis() - start)
+                .warn("Disabled for next restart (restart Mindustry to finish unloading Live Mod Manager).")
+                .build();
             recordHistory(r);
             return r;
         }
@@ -1505,7 +1523,34 @@ public final class HotwireEngine{
     public HotOperationResult hotRemove(String modName){
         long start = System.currentTimeMillis();
         if(SELF_MOD_NAME.equals(modName)){
-            HotOperationResult r = HotOperationResult.fail("REMOVE", modName, "Cannot remove HotWire while running.", null).build();
+            LoadedMod self = findMod(modName);
+            if(Core.settings != null){
+                Core.settings.put("mod-" + modName + "-enabled", false);
+            }
+            boolean deleted = false;
+            if(self != null){
+                self.state = ModState.disabled;
+                if(self.file != null && self.file.exists()){
+                    try{
+                        deleted = self.file.isDirectory() ? self.file.deleteDirectory() : self.file.delete();
+                    }catch(Throwable ignored){
+                        deleted = false;
+                    }
+                    if(!deleted){
+                        try{ self.file.file().deleteOnExit(); }catch(Throwable ignored){}
+                    }
+                }
+                ModsReflect.getModsList(mods).remove(self, true);
+                ModsReflect.invalidateOrderedMods(mods);
+                ModsReflect.sortMods(mods);
+            }
+            if(mods instanceof HotwireModsProxy proxy) proxy.markSelfPendingRestart();
+            HotOperationResult r = HotOperationResult.ok("REMOVE", modName)
+                .durationMs(System.currentTimeMillis() - start)
+                .warn(deleted
+                    ? "Removed. Restart Mindustry to finish unloading Live Mod Manager."
+                    : "Scheduled for deletion on exit. Restart Mindustry to finish unloading.")
+                .build();
             recordHistory(r);
             return r;
         }

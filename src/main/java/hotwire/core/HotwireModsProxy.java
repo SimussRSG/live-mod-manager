@@ -20,6 +20,7 @@ public final class HotwireModsProxy extends Mods{
     private static final java.util.concurrent.atomic.AtomicLong BACKUP_SEQ = new java.util.concurrent.atomic.AtomicLong();
     private final HotwireEngine engine;
     private final Thread mainThread;
+    private volatile boolean selfPendingRestart;
 
     private HotwireModsProxy(Mods delegate, Thread mainThread){
         super();
@@ -121,14 +122,23 @@ public final class HotwireModsProxy extends Mods{
         }
     }
 
+    public void markSelfPendingRestart(){
+        this.selfPendingRestart = true;
+        ModsReflect.setRequiresReload(this, true);
+    }
+
     @Override
     public boolean requiresReload(){
-        return false;
+        return selfPendingRestart;
     }
 
     @Override
     public void reload(){
-        // NEVER exit the game! Clear any stray flag and keep playing live.
+        if(selfPendingRestart){
+            super.reload();
+            return;
+        }
+        // NEVER exit the game for normal mods! Clear any stray flag and keep playing live.
         ModsReflect.setRequiresReload(this, false);
         ModsReflect.getNewImports(this).clear();
         Log.info("[HotWire] Intercepted Mods.reload() — prevented game exit; all changes are applied live.");
@@ -138,7 +148,20 @@ public final class HotwireModsProxy extends Mods{
     public void setEnabled(LoadedMod mod, boolean enabled){
         if(mod == null) return;
         if(HotwireEngine.SELF_MOD_NAME.equals(mod.name)){
-            Log.warn("[HotWire] Blocked disabling HotWire itself while running.");
+            if(Core.settings != null){
+                Core.settings.put("mod-" + mod.name + "-enabled", enabled);
+            }
+            mod.state = enabled ? ModState.enabled : ModState.disabled;
+            markSelfPendingRestart();
+            if(!Vars.headless && Vars.ui != null){
+                String msg = enabled
+                    ? "Live Mod Manager will be enabled after restart."
+                    : "Live Mod Manager will be disabled after restart.";
+                Vars.ui.showInfoFade("[#f59e0b]" + msg + "[]");
+                if(Vars.ui.mods != null && Vars.ui.mods.isShown()){
+                    ModsReflect.refreshModsDialog(Vars.ui.mods);
+                }
+            }
             return;
         }
 
@@ -165,7 +188,34 @@ public final class HotwireModsProxy extends Mods{
     public void removeMod(LoadedMod mod){
         if(mod == null) return;
         if(HotwireEngine.SELF_MOD_NAME.equals(mod.name)){
-            Log.warn("[HotWire] Blocked removing HotWire itself while running.");
+            if(Core.settings != null){
+                Core.settings.put("mod-" + mod.name + "-enabled", false);
+            }
+            mod.state = ModState.disabled;
+            boolean deleted = false;
+            if(mod.file != null && mod.file.exists()){
+                try{
+                    deleted = mod.file.isDirectory() ? mod.file.deleteDirectory() : mod.file.delete();
+                }catch(Throwable ignored){
+                    deleted = false;
+                }
+                if(!deleted){
+                    try{ mod.file.file().deleteOnExit(); }catch(Throwable ignored){}
+                }
+            }
+            ModsReflect.getModsList(this).remove(mod, true);
+            ModsReflect.invalidateOrderedMods(this);
+            ModsReflect.sortMods(this);
+            markSelfPendingRestart();
+            if(!Vars.headless && Vars.ui != null){
+                String msg = deleted
+                    ? "Live Mod Manager removed. Restart Mindustry to finish unloading."
+                    : "Live Mod Manager scheduled for deletion on exit. Restart Mindustry to finish.";
+                Vars.ui.showInfoFade("[#f59e0b]" + msg + "[]");
+                if(Vars.ui.mods != null && Vars.ui.mods.isShown()){
+                    ModsReflect.refreshModsDialog(Vars.ui.mods);
+                }
+            }
             return;
         }
 
