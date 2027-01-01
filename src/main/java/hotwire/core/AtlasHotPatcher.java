@@ -72,6 +72,11 @@ public final class AtlasHotPatcher{
     // PageType.environment sprites. FloorRenderer draws only a single bound Texture, so all mod
     // environment regions must share the same Texture object as vanilla "grass1".
     private Texture unifiedEnvTexture;
+    // Immutable original vanilla grass1 texture & region UVs captured on first stitch so unloading
+    // the last environment-patching mod restores vanilla cleanly and reclaims 100% of VRAM.
+    private Texture vanillaEnvTexture;
+    private final ObjectMap<AtlasRegion, float[]> vanillaEnvUvs = new ObjectMap<>();
+    private final ObjectSet<String> activeEnvModOwners = new ObjectSet<>();
 
     private Fi getActiveModSprite(String key){
         Seq<SpriteSource> stack = activeModSpriteStack.get(key);
@@ -599,7 +604,7 @@ public final class AtlasHotPatcher{
             // 2a. Stitch any hot-loaded PageType.environment pages into the single shared
             // FloorRenderer texture (grass1.texture) BEFORE merging flushed regions into Core.atlas.
             // FloorRenderBatch discards every region whose texture != FloorRenderer.texture (env-error!).
-            mergeEnvironmentPagesIntoFloorTexture(session.packer, flushed, liveAtlas, filter);
+            mergeEnvironmentPagesIntoFloorTexture(session.packer, flushed, liveAtlas, filter, defaultOwner, session.regionOwners);
 
             int pageCount = flushed.getTextures().size;
             for(Texture tex : flushed.getTextures()){
@@ -698,7 +703,14 @@ public final class AtlasHotPatcher{
      * and wall chunks). Without this, {@code FloorRenderBatch} rejects every hot-loaded mod floor
      * and draws {@code env-error} ("Texture not found").
      */
-    private void mergeEnvironmentPagesIntoFloorTexture(MultiPacker mp, TextureAtlas flushed, TextureAtlas liveAtlas, TextureFilter filter){
+    private void mergeEnvironmentPagesIntoFloorTexture(
+        MultiPacker mp,
+        TextureAtlas flushed,
+        TextureAtlas liveAtlas,
+        TextureFilter filter,
+        String defaultOwner,
+        ObjectMap<String, String> regionOwners
+    ){
         if(Vars.headless || Core.graphics == null || mp == null || flushed == null || liveAtlas == null) return;
         if(fMultiPackerPackers == null) return;
         AtlasRegion grass = liveAtlas.has("grass1") ? liveAtlas.find("grass1") : null;
@@ -758,6 +770,34 @@ public final class AtlasHotPatcher{
                     usedW, usedH, ow, oh, maxTex);
                 continue;
             }
+
+            // Capture immutable vanilla environment texture & original UVs once before our first stitch
+            if(vanillaEnvTexture == null){
+                vanillaEnvTexture = currentEnvTex;
+                vanillaEnvUvs.clear();
+                Seq<AtlasRegion> snapRegs = liveAtlas.getRegions();
+                for(int i = 0; i < snapRegs.size; i++){
+                    AtlasRegion r = snapRegs.get(i);
+                    if(r != null && r.texture == vanillaEnvTexture){
+                        vanillaEnvUvs.put(r, new float[]{r.u, r.u2, r.v, r.v2});
+                    }
+                }
+                for(AtlasRegion r : liveAtlas.getRegionMap().values()){
+                    if(r != null && r.texture == vanillaEnvTexture && !vanillaEnvUvs.containsKey(r)){
+                        vanillaEnvUvs.put(r, new float[]{r.u, r.u2, r.v, r.v2});
+                    }
+                }
+            }
+
+            // Track which mod(s) own regions on this stitched environment page
+            for(int i = 0; i < flushedRegions.size; i++){
+                AtlasRegion r = flushedRegions.get(i);
+                if(r != null && r.texture == modTex){
+                    String owner = (regionOwners != null && r.name != null) ? regionOwners.get(r.name, defaultOwner) : defaultOwner;
+                    if(owner != null) activeEnvModOwners.add(owner);
+                }
+            }
+            if(defaultOwner != null) activeEnvModOwners.add(defaultOwner);
 
             long estBytes = (long)newW * (long)newH * 4L;
             if(estBytes > 256L * 1024L * 1024L){
@@ -837,7 +877,7 @@ public final class AtlasHotPatcher{
 
             flushedTextures.remove(modTex);
             discardedTextures.add(modTex);
-            if(currentEnvTex == unifiedEnvTexture){
+            if(currentEnvTex == unifiedEnvTexture && currentEnvTex != vanillaEnvTexture){
                 targetTextures.remove(currentEnvTex);
                 discardedTextures.add(currentEnvTex);
             }
@@ -1154,11 +1194,54 @@ public final class AtlasHotPatcher{
         if(!restoredOverrides.isEmpty()){
             refreshVanillaVisuals(restoredOverrides);
         }
+        // Reclaim unifiedEnvTexture VRAM completely when the last hot-loaded environment mod unloads
+        if(mod != null && mod.name != null && activeEnvModOwners.remove(mod.name) && activeEnvModOwners.isEmpty()){
+            restoreVanillaEnvTextureIfUnused();
+        }
         if(removed > 0){
             refreshWorldAndHudVisuals();
         }
 
         return removed;
+    }
+
+    private void restoreVanillaEnvTextureIfUnused(){
+        if(unifiedEnvTexture == null || vanillaEnvTexture == null || Core.atlas == null) return;
+        Texture toDispose = unifiedEnvTexture;
+        Texture restoreTex = vanillaEnvTexture;
+        ObjectSet<String> movedNames = new ObjectSet<>();
+        try{
+            for(var e : vanillaEnvUvs.entries()){
+                AtlasRegion r = e.key;
+                float[] uv = e.value;
+                if(r == null || uv == null) continue;
+                r.texture = restoreTex;
+                r.u = uv[0];
+                r.u2 = uv[1];
+                r.v = uv[2];
+                r.v2 = uv[3];
+                if(r.name != null) movedNames.add(r.name);
+            }
+            ObjectSet<Texture> textures = Core.atlas.getTextures();
+            textures.remove(toDispose);
+            textures.add(restoreTex);
+            unifiedEnvTexture = null;
+            RegistryRestorer.syncFloorRendererTexture(restoreTex, Core.atlas.has("env-error") ? Core.atlas.find("env-error") : null);
+            if(!movedNames.isEmpty()){
+                refreshVanillaVisuals(movedNames);
+            }
+            if(!Vars.headless && Core.app != null){
+                Core.app.post(() -> {
+                    try{ toDispose.dispose(); }catch(Throwable ignored){}
+                });
+            }else{
+                try{ toDispose.dispose(); }catch(Throwable ignored){}
+            }
+            Log.info("[HotWire][Atlas] Restored immutable vanilla FloorRenderer texture (@x@) and reclaimed unified env VRAM.",
+                restoreTex.width, restoreTex.height);
+        }catch(Throwable t){
+            Log.warn("[HotWire][Atlas] Failed restoring vanilla env texture: @", t.getMessage());
+        }
     }
 
     private ObjectSet<String> collectOtherOverrides(LoadedMod excluding, Seq<LoadedMod> enabledMods){

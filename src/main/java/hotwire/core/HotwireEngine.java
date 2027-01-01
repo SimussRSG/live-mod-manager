@@ -63,6 +63,7 @@ public final class HotwireEngine{
     private final FileTreeHotPatcher fileTreePatcher;
     private final UiHotTracker uiTracker;
     private final GlobalHooksRestorer globalHooks;
+    private final VanillaContentSnapshot vanillaSnapshot;
     private final CrashGuard crashGuard;
     private final DevFileWatcher devWatcher;
     private final ModDownloader downloader;
@@ -86,6 +87,8 @@ public final class HotwireEngine{
         this.uiTracker = new UiHotTracker();
         this.globalHooks = new GlobalHooksRestorer();
         this.globalHooks.captureBaseline();
+        this.vanillaSnapshot = new VanillaContentSnapshot();
+        this.vanillaSnapshot.captureBaseline();
         this.crashGuard = new CrashGuard(this::handleAsyncFault);
         GlobalHooksRestorer.installHttpGuard(this.crashGuard);
         GlobalHooksRestorer.installTaskQueueGuard(this.crashGuard);
@@ -118,6 +121,7 @@ public final class HotwireEngine{
 
     public void markClientLoaded(){
         this.clientLoaded = true;
+        this.vanillaSnapshot.captureBaseline();
     }
 
     public boolean isClientLoaded(){
@@ -129,6 +133,7 @@ public final class HotwireEngine{
     }
 
     public GlobalHooksRestorer globalHooks(){ return globalHooks; }
+    public VanillaContentSnapshot vanillaSnapshot(){ return vanillaSnapshot; }
 
     /**
      * Returns names of currently enabled mods whose {@code meta.dependencies} list {@code modName}.
@@ -730,6 +735,19 @@ public final class HotwireEngine{
         return mod != null && mod.meta != null && mod.meta.hidden;
     }
 
+    private boolean hasOtherEnabledContentMods(LoadedMod excluding){
+        if(mods == null) return false;
+        Seq<LoadedMod> all = ModsReflect.getModsList(mods);
+        for(int i = 0; i < all.size; i++){
+            LoadedMod m = all.get(i);
+            if(m == null || m == excluding || !m.enabled() || SELF_MOD_NAME.equals(m.name)) continue;
+            if(!isClientOnlySafe(m) && contentSwapper.hasModContent(m, journal.get(m.name))){
+                return true;
+            }
+        }
+        return false;
+    }
+
     private String checkMultiplayerGuard(LoadedMod mod){
         if(Vars.net != null && Vars.net.client() && !isClientOnlySafe(mod)){
             return "Multiplayer sync protection: content mod '" + mod.name
@@ -1187,7 +1205,14 @@ public final class HotwireEngine{
         }
 
         // 3. Unwind modded Content & TechTree nodes + compact sequential IDs
+        boolean hadModContent = contentSwapper.hasModContent(mod, rec);
         int[] contentRes = contentSwapper.unloadModContent(mod, rec);
+        if(hadModContent && !hasOtherEnabledContentMods(mod)){
+            int restoredStats = vanillaSnapshot.restoreMutations();
+            if(restoredStats > 0){
+                disableWarnings.add("Restored " + restoredStats + " mutated vanilla content stat(s).");
+            }
+        }
 
         // 4. Unwind dynamic Atlas sprites, dispose GPU textures, and restore startup sprites-override (e.g. vanilla logo)
         int spritesUnloaded = atlasPatcher.unloadModSprites(mod, rec, ModsReflect.getModsList(mods));
@@ -1197,7 +1222,7 @@ public final class HotwireEngine{
         int treeFilesRemoved = fileTreePatcher.unloadModFiles(mod, rec);
 
         // 5b. Automated global state audit: surface any lingering references owned by this mod before closing ClassLoader
-        Seq<String> leaks = GlobalStateAuditor.auditMod(mod.name, mod.loader);
+        Seq<String> leaks = GlobalStateAuditor.auditAndHealMod(mod.name, mod.loader, globalHooks);
         if(!leaks.isEmpty()){
             int lim = Math.min(leaks.size, 8);
             for(int i = 0; i < lim; i++){

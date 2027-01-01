@@ -41,6 +41,8 @@ public final class ThreadCleanup{
         ClassLoader safeLoader = Thread.class.getClassLoader();
         int affected = 0;
 
+        affected += cancelModTimerTasks(modName, modLoader);
+
         Set<Thread> live = Thread.getAllStackTraces().keySet();
         for(Thread t : live){
             if(t == null || t == current || !t.isAlive()) continue;
@@ -67,6 +69,36 @@ public final class ThreadCleanup{
             affected += scrubThreadLocals(t, modName, modLoader);
         }
         return affected;
+    }
+
+    /**
+     * Cancels scheduled {@link arc.util.Timer.Task} instances owned by {@code modName}/{@code modLoader}
+     * on Arc's global {@link arc.util.Timer#instance()} so they cannot execute after ClassLoader close.
+     */
+    public static int cancelModTimerTasks(String modName, ClassLoader modLoader){
+        if(modName == null && modLoader == null) return 0;
+        int cancelled = 0;
+        try{
+            arc.util.Timer timer = arc.util.Timer.instance();
+            if(timer == null) return 0;
+            Field fTasks = arc.util.Timer.class.getDeclaredField("tasks");
+            fTasks.setAccessible(true);
+            Object raw = fTasks.get(timer);
+            if(!(raw instanceof arc.struct.Seq<?> tasks)) return 0;
+            synchronized(tasks){
+                for(int i = tasks.size - 1; i >= 0; i--){
+                    Object item = tasks.get(i);
+                    if(item instanceof arc.util.Timer.Task task && ModOwnershipResolver.belongsToMod(task, modName, modLoader)){
+                        try{ task.cancel(); }catch(Throwable ignored){}
+                        cancelled++;
+                        Log.info("[HotWire] Cancelled lingering Timer.Task '@' owned by unloaded mod '@'.",
+                            task.getClass().getName(), modName);
+                    }
+                }
+            }
+        }catch(Throwable ignored){
+        }
+        return cancelled;
     }
 
     static boolean isThreadOwned(Thread t, String modName, ClassLoader modLoader){

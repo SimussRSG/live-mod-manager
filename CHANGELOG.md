@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.1.0 (2027-01-01)
+
+Major systemic stability upgrade covering all 6 core protection layers:
+
+- **Reversible unified environment atlas (`AtlasHotPatcher`)**: saves the immutable vanilla `grass1` texture and original region UVs before the first stitch, tracks active environment mod owners, and restores vanilla cleanly while reclaiming `unifiedEnvTexture` VRAM when the last environment mod unloads.
+- **Pre-flight compatibility detector (`ModRiskScanner`)**: flags older Java mods targeting Mindustry `< 154`, known removed Arc/Mindustry v160 APIs (e.g. `ObjectIntMap$Keys.toArray() -> Seq`, `ModsDialog$ModInfo`), and broken JS `require("planet")`; displayed in the `Journal` Inspector.
+- **`GlobalStateAuditor` Auto-Heal + `Audit` button (`Journal`)**: adds `auditAllUnloaded()` and `auditAndHealMod()` (auto-cleaning safe collections on teardown) plus a live **Audit** button in the `Journal` tab.
+- **Arc `Timer.Task` cleanup (`ThreadCleanup`)**: cancels scheduled `arc.util.Timer.Task` instances owned by unloaded mods on `Timer.instance()`.
+- **Vanilla content mutation snapshot (`VanillaContentSnapshot`)**: captures baseline `Block`, `UnitType`, and `Item` primitive stats once before hot-loading and restores drifted vanilla stats when the last content mod is unloaded.
+- **Automated verification (`IdeasVerificationTest` / `verify-ideas.mjs`)**: covers `GlobalStateAuditor` (positive control + 0-leak teardown for `AsyncCore`, `NetServer`, `Administration`, `Styles`), `ModRiskScanner` compat detection, `VanillaContentSnapshot`, and `ThreadCleanup.cancelModTimerTasks`.
+
 ## v1.0.5 (2027-01-01)
 
 - Added `GlobalStateAuditor` — automatically scans Mindustry/Arc global registries and hook tables after every mod unload and surfaces any lingering references as warnings (`Vars.asyncCore.processes`, `NetServer` handlers & `invalidHandler`, `Administration` filters, `Styles`, `Shaders`, `Sounds`, `Musics`, `Groups`, `CacheLayer.all`, `EntityMapping`, `LAssembler.customParsers`, `SaveVersion.customChunks`, `Renderer` hooks, `Vars.control.input`, `Core.input.processors`, `Core.app.listeners`, `Events`).

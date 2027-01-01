@@ -32,7 +32,8 @@ public final class ModRiskScanner{
         CACHE_LAYER("CacheLayer"),
         KEYBINDS("KeyBinds"),
         SHADERS("Shaders"),
-        RHINO_JS("JS");
+        RHINO_JS("JS"),
+        COMPAT("Compat?");
 
         public final String label;
 
@@ -47,6 +48,7 @@ public final class ModRiskScanner{
         public final RiskLevel level;
         public final Seq<String> singleSlotHooks;
         public final Seq<String> spriteOverrides;
+        public final Seq<String> compatIssues;
         public final int scannedClasses;
         public final int scannedScripts;
 
@@ -56,6 +58,7 @@ public final class ModRiskScanner{
             RiskLevel level,
             Seq<String> singleSlotHooks,
             Seq<String> spriteOverrides,
+            Seq<String> compatIssues,
             int scannedClasses,
             int scannedScripts
         ){
@@ -64,6 +67,7 @@ public final class ModRiskScanner{
             this.level = level;
             this.singleSlotHooks = singleSlotHooks;
             this.spriteOverrides = spriteOverrides;
+            this.compatIssues = compatIssues;
             this.scannedClasses = scannedClasses;
             this.scannedScripts = scannedScripts;
         }
@@ -98,7 +102,7 @@ public final class ModRiskScanner{
     public static RiskReport scan(LoadedMod mod){
         if(mod == null || mod.file == null || !mod.file.exists()){
             return new RiskReport(mod != null ? mod.name : "unknown",
-                EnumSet.noneOf(RiskFlag.class), RiskLevel.LOW, new Seq<>(), new Seq<>(), 0, 0);
+                EnumSet.noneOf(RiskFlag.class), RiskLevel.LOW, new Seq<>(), new Seq<>(), new Seq<>(), 0, 0);
         }
         String key = mod.file.absolutePath();
         long lm = mod.file.lastModified();
@@ -110,8 +114,12 @@ public final class ModRiskScanner{
             }
         }
         RiskReport report = scanFile(mod.name, mod.file.file());
+        if(mod.isJava() && mod.meta != null && mod.meta.getMinMajor() > 0 && mod.meta.getMinMajor() < 154){
+            report.flags.add(RiskFlag.COMPAT);
+            report.compatIssues.add("Targets older Mindustry v" + mod.meta.minGameVersion + " (may crash on v160+ APIs)");
+        }
         synchronized(cache){
-            cache.put(key, new CacheEntry(lm, len, report));
+            cache.put(key, report == null ? null : new CacheEntry(lm, len, report));
         }
         return report;
     }
@@ -120,14 +128,15 @@ public final class ModRiskScanner{
         EnumSet<RiskFlag> flags = EnumSet.noneOf(RiskFlag.class);
         Set<String> hooks = new TreeSet<>();
         Set<String> overrides = new TreeSet<>();
+        Set<String> compat = new TreeSet<>();
         int[] counts = new int[2]; // [classes, scripts]
 
         if(file == null || !file.exists()){
-            return new RiskReport(modName, flags, RiskLevel.LOW, new Seq<>(), new Seq<>(), 0, 0);
+            return new RiskReport(modName, flags, RiskLevel.LOW, new Seq<>(), new Seq<>(), new Seq<>(), 0, 0);
         }
 
         if(file.isDirectory()){
-            scanDirectory(file, file, flags, hooks, overrides, counts);
+            scanDirectory(file, file, flags, hooks, overrides, compat, counts);
         }else{
             try(ZipFile zip = new ZipFile(file)){
                 Enumeration<? extends ZipEntry> entries = zip.entries();
@@ -143,14 +152,14 @@ public final class ModRiskScanner{
                     if(lower.endsWith(".class") && !isSkippedBundledLib(lower)){
                         counts[0]++;
                         try(InputStream in = zip.getInputStream(e)){
-                            scanClassBytes(in.readAllBytes(), flags, hooks);
+                            scanClassBytes(in.readAllBytes(), flags, hooks, compat);
                         }catch(Throwable ignored){
                         }
                     }else if(lower.endsWith(".js")){
                         counts[1]++;
                         flags.add(RiskFlag.RHINO_JS);
                         try(InputStream in = zip.getInputStream(e)){
-                            scanJsText(new String(in.readAllBytes(), StandardCharsets.UTF_8), flags, hooks);
+                            scanJsText(new String(in.readAllBytes(), StandardCharsets.UTF_8), flags, hooks, compat);
                         }catch(Throwable ignored){
                         }
                     }
@@ -159,12 +168,17 @@ public final class ModRiskScanner{
             }
         }
 
+        if(!compat.isEmpty()){
+            flags.add(RiskFlag.COMPAT);
+        }
         RiskLevel level = computeLevel(flags);
         Seq<String> hookSeq = new Seq<>();
         for(String h : hooks) hookSeq.add(h);
         Seq<String> ovSeq = new Seq<>();
         for(String o : overrides) ovSeq.add(o);
-        return new RiskReport(modName, flags, level, hookSeq, ovSeq, counts[0], counts[1]);
+        Seq<String> compatSeq = new Seq<>();
+        for(String c : compat) compatSeq.add(c);
+        return new RiskReport(modName, flags, level, hookSeq, ovSeq, compatSeq, counts[0], counts[1]);
     }
 
     public static void clearCache(){
@@ -179,12 +193,12 @@ public final class ModRiskScanner{
             || lower.startsWith("com/google/") || lower.startsWith("rhino/");
     }
 
-    private static void scanDirectory(File root, File dir, EnumSet<RiskFlag> flags, Set<String> hooks, Set<String> overrides, int[] counts){
+    private static void scanDirectory(File root, File dir, EnumSet<RiskFlag> flags, Set<String> hooks, Set<String> overrides, Set<String> compat, int[] counts){
         File[] list = dir.listFiles();
         if(list == null) return;
         for(File f : list){
             if(f.isDirectory()){
-                scanDirectory(root, f, flags, hooks, overrides, counts);
+                scanDirectory(root, f, flags, hooks, overrides, compat, counts);
                 continue;
             }
             String rel = root.toPath().relativize(f.toPath()).toString().replace('\\', '/');
@@ -195,14 +209,14 @@ public final class ModRiskScanner{
             if(lower.endsWith(".class") && !isSkippedBundledLib(lower)){
                 counts[0]++;
                 try{
-                    scanClassBytes(new Fi(f).readBytes(), flags, hooks);
+                    scanClassBytes(new Fi(f).readBytes(), flags, hooks, compat);
                 }catch(Throwable ignored){
                 }
             }else if(lower.endsWith(".js")){
                 counts[1]++;
                 flags.add(RiskFlag.RHINO_JS);
                 try{
-                    scanJsText(new Fi(f).readString("UTF-8"), flags, hooks);
+                    scanJsText(new Fi(f).readString("UTF-8"), flags, hooks, compat);
                 }catch(Throwable ignored){
                 }
             }
@@ -213,6 +227,10 @@ public final class ModRiskScanner{
      * Parses JVM classfile constant-pool UTF-8 entries directly (zero external tools).
      */
     static void scanClassBytes(byte[] data, EnumSet<RiskFlag> flags, Set<String> hooks){
+        scanClassBytes(data, flags, hooks, new HashSet<>());
+    }
+
+    static void scanClassBytes(byte[] data, EnumSet<RiskFlag> flags, Set<String> hooks, Set<String> compat){
         if(data == null || data.length < 10) return;
         DataInputStream in = new DataInputStream(new ByteArrayInputStream(data));
         try{
@@ -233,11 +251,21 @@ public final class ModRiskScanner{
                     default -> { return; }
                 }
             }
-            // Check exact UTF-8 tokens for known Mindustry/Arc/JVM mutation targets
+            // Check exact UTF-8 tokens for known Mindustry/Arc/JVM mutation targets & v7->v8 incompatibilities
+            boolean hasObjectIntMapKeys = false;
+            boolean hasToArrayKeysSeq = false;
             for(int i = 1; i < cpCount; i++){
                 String s = utf8[i];
                 if(s == null) continue;
                 classifyToken(s, flags, hooks);
+                if(s.equals("arc/struct/ObjectIntMap$Keys")) hasObjectIntMapKeys = true;
+                if(s.equals("()Larc/struct/Seq;")) hasToArrayKeysSeq = true;
+                if(s.equals("mindustry/ui/dialogs/ModsDialog$ModInfo")){
+                    compat.add("Uses removed ModsDialog$ModInfo class");
+                }
+            }
+            if(hasObjectIntMapKeys && hasToArrayKeysSeq){
+                compat.add("Uses removed Arc method ObjectIntMap$Keys.toArray() -> Seq (crashes on Mindustry v160+)");
             }
         }catch(Throwable ignored){
         }
@@ -290,8 +318,11 @@ public final class ModRiskScanner{
         }
     }
 
-    private static void scanJsText(String text, EnumSet<RiskFlag> flags, Set<String> hooks){
+    private static void scanJsText(String text, EnumSet<RiskFlag> flags, Set<String> hooks, Set<String> compat){
         if(text == null || text.isEmpty()) return;
+        if(text.contains("require(\"planet\")") || text.contains("require('planet')")){
+            compat.add("JS script requires missing module 'planet'");
+        }
         if(text.contains("Time.setDeltaProvider")){
             flags.add(RiskFlag.GLOBALS);
             hooks.add("Time.deltaimpl");

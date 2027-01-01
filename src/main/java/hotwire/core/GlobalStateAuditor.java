@@ -209,6 +209,40 @@ public final class GlobalStateAuditor{
         return leaks;
     }
 
+    /**
+     * Runs {@link #auditMod} across all disabled mods that have a journal record in this session.
+     */
+    public static Seq<String> auditAllUnloaded(mindustry.mod.Mods mods, RegistrationJournal journal){
+        Seq<String> allLeaks = new Seq<>();
+        if(mods == null || journal == null) return allLeaks;
+        Seq<mindustry.mod.Mods.LoadedMod> list = ModsReflect.getModsList(mods);
+        for(int i = 0; i < list.size; i++){
+            mindustry.mod.Mods.LoadedMod m = list.get(i);
+            if(m == null || m.enabled() || HotwireEngine.SELF_MOD_NAME.equals(m.name)) continue;
+            if(journal.get(m.name) == null) continue;
+            Seq<String> modLeaks = auditMod(m.name, m.loader);
+            for(int j = 0; j < modLeaks.size; j++){
+                allLeaks.add("[" + m.name + "] " + modLeaks.get(j));
+            }
+        }
+        return allLeaks;
+    }
+
+    /**
+     * Auto-heals safe global hook collections for {@code modName}/{@code modLoader} and then
+     * returns any remaining leaks that could not be safely removed automatically.
+     */
+    public static Seq<String> auditAndHealMod(String modName, ClassLoader modLoader, GlobalHooksRestorer hooks){
+        if(hooks != null){
+            try{
+                hooks.removeAsyncProcesses(modName, modLoader);
+                hooks.restoreNetServerHandlers(modName, modLoader);
+                hooks.removeAdminFilters(modName, modLoader);
+            }catch(Throwable ignored){}
+        }
+        return auditMod(modName, modLoader);
+    }
+
     private static void checkHandlerMap(
         Seq<String> leaks,
         String label,

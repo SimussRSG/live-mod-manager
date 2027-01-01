@@ -1336,6 +1336,12 @@ public final class HotwireDialog extends BaseDialog{
                             box.add("[#71717a]" + HotwireI18n.tr("hotwire.journal.hooks", "Hooks:") + " " + rep.singleSlotHooks.toString(", ") + "[]")
                                 .left().wrap().minWidth(0f).growX().padTop(2f).row();
                         }
+                        if(!rep.compatIssues.isEmpty()){
+                            for(int ci = 0; ci < rep.compatIssues.size; ci++){
+                                box.add("[#f59e0b]• " + HotwireI18n.escapeMarkup(rep.compatIssues.get(ci)) + "[]")
+                                    .left().wrap().minWidth(0f).growX().padTop(2f).row();
+                            }
+                        }
                     }
                 }).growX().row();
             }
@@ -1360,6 +1366,14 @@ public final class HotwireDialog extends BaseDialog{
                     TextButton bAll = lHdr.button("ALL", btnTabStyle, () -> { journalLevelFilter = 0; rebuild(); }).height(34f).minWidth(68f).checked(journalLevelFilter == 0).padLeft(4f).get();
                     TextButton bWarn = lHdr.button("WARN", btnTabStyle, () -> { journalLevelFilter = 1; rebuild(); }).height(34f).minWidth(82f).checked(journalLevelFilter == 1).padLeft(4f).get();
                     TextButton bErr = lHdr.button("ERR", btnTabStyle, () -> { journalLevelFilter = 2; rebuild(); }).height(34f).minWidth(68f).checked(journalLevelFilter == 2).padLeft(4f).get();
+                    TextButton bAudit = lHdr.button("Audit", btnDefaultStyle, () -> {
+                        Seq<String> leaks = GlobalStateAuditor.auditAllUnloaded(Vars.mods, engine.journal());
+                        if(leaks.isEmpty()){
+                            setBannerText("[#10b981]Audit clean: 0 lingering global references[]");
+                        }else{
+                            setBannerText("[#f59e0b]Audit found " + leaks.size + " leak(s): " + HotwireI18n.escapeMarkup(leaks.first()) + "[]");
+                        }
+                    }).height(34f).minWidth(86f).padLeft(8f).get();
                     TextButton bExp = lHdr.button(HotwireI18n.tr("hotwire.journal.export", "Export"), btnDefaultStyle, () -> {
                         StringBuilder dump = new StringBuilder();
                         Seq<HotOperationResult> allH = engine.history();
@@ -1370,6 +1384,7 @@ public final class HotwireDialog extends BaseDialog{
                     if(bAll.getLabel() != null) bAll.getLabel().setWrap(false);
                     if(bWarn.getLabel() != null) bWarn.getLabel().setWrap(false);
                     if(bErr.getLabel() != null) bErr.getLabel().setWrap(false);
+                    if(bAudit.getLabel() != null) bAudit.getLabel().setWrap(false);
                     if(bExp.getLabel() != null) bExp.getLabel().setWrap(false);
                 }).growX().row();
                 Seq<HotOperationResult> hist = engine.history();
