@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.5 (2027-01-01)
+
+- Added `GlobalStateAuditor` — automatically scans Mindustry/Arc global registries and hook tables after every mod unload and surfaces any lingering references as warnings (`Vars.asyncCore.processes`, `NetServer` handlers & `invalidHandler`, `Administration` filters, `Styles`, `Shaders`, `Sounds`, `Musics`, `Groups`, `CacheLayer.all`, `EntityMapping`, `LAssembler.customParsers`, `SaveVersion.customChunks`, `Renderer` hooks, `Vars.control.input`, `Core.input.processors`, `Core.app.listeners`, `Events`).
+- Closed top system-wide hook teardown gaps:
+  - `Vars.asyncCore.processes`: resets and removes mod-owned `AsyncProcess` entries.
+  - `Vars.netServer`: removes mod-owned `customPacketHandlers`, `customBinaryPacketHandlers`, `logicClientDataHandlers`, and restores `invalidHandler`.
+  - `Vars.netServer.admins`: removes mod-owned `chatFilters` and `actionFilters`.
+  - `mindustry.ui.Styles`: captures and restores baseline static style/drawable fields overwritten by mods.
+  - `AtlasHotPatcher`: refreshes `Renderer.loadFluidFrames()` during world/HUD visual reloads.
+
 ## v1.0.4 (2027-01-01)
 
 - Fixed vanilla floor/wall textures breaking or turning black after hot-loading environment content mods:

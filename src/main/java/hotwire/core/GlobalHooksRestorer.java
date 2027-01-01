@@ -61,6 +61,9 @@ public final class GlobalHooksRestorer{
     private static final Field fNetPacketToId = optField(Net.class, "packetToId");
     private static final Field fNetClientListeners = optField(Net.class, "clientListeners");
     private static final Field fNetServerListeners = optField(Net.class, "serverListeners");
+    private static final Field fNetServerCustomPacketHandlers = optField(NetServer.class, "customPacketHandlers");
+    private static final Field fNetServerCustomBinaryPacketHandlers = optField(NetServer.class, "customBinaryPacketHandlers");
+    private static final Field fNetServerLogicClientDataHandlers = optField(NetServer.class, "logicClientDataHandlers");
     private static final Field fWorldCustomMapLoaders = optField(World.class, "customMapLoaders");
     private static final Field fEntityGroupArray = optField(EntityGroup.class, "array");
     private static final Field fEntityGroupMap = optField(EntityGroup.class, "map");
@@ -106,6 +109,7 @@ public final class GlobalHooksRestorer{
     private final java.util.Map<Field, Object> baselineUiFields = new HashMap<>();
     private Object baselineSchematics;
     private Object baselineSpawner;
+    private NetServer.InvalidCommandHandler baselineInvalidHandler;
     private int baselineMaxSchematicSize = 64;
     private boolean baselineMobile;
     private boolean baselineTestMobile;
@@ -259,6 +263,9 @@ public final class GlobalHooksRestorer{
         if(Vars.spawner != null && isVanillaClass(Vars.spawner)){
             baselineSpawner = Vars.spawner;
         }
+        if(Vars.netServer != null && Vars.netServer.invalidHandler != null && isVanillaClass(Vars.netServer.invalidHandler)){
+            baselineInvalidHandler = Vars.netServer.invalidHandler;
+        }
         if(Vars.renderer != null){
             baselineMinZoom = Vars.renderer.minZoom;
             baselineMaxZoom = Vars.renderer.maxZoom;
@@ -393,6 +400,9 @@ public final class GlobalHooksRestorer{
         restored += restoreGroups(modName, modLoader);
         restored += restoreNetPackets(modName, modLoader);
         restored += restoreNetListeners(modName, modLoader);
+        restored += restoreNetServerHandlers(modName, modLoader);
+        restored += removeAdminFilters(modName, modLoader);
+        restored += removeAsyncProcesses(modName, modLoader);
         restored += removeCommands(modName, modLoader);
         restored += restoreUiFields(modName, modLoader);
         restored += restoreVarsAndRendererGlobals(modName, modLoader);
@@ -549,6 +559,106 @@ public final class GlobalHooksRestorer{
         int removed = 0;
         if(Vars.netServer != null){
             removed += removeCommandsFromHandler(Vars.netServer.clientCommands, modName, modLoader);
+        }
+        return removed;
+    }
+
+    /**
+     * Removes mod-owned handlers from {@link NetServer}'s custom packet/logic maps
+     * and restores {@link NetServer#invalidHandler} to vanilla baseline if replaced.
+     */
+    public int restoreNetServerHandlers(String modName, ClassLoader modLoader){
+        if(Vars.netServer == null) return 0;
+        int count = 0;
+        count += removeHandlerMapEntries(fNetServerCustomPacketHandlers, Vars.netServer, modName, modLoader);
+        count += removeHandlerMapEntries(fNetServerCustomBinaryPacketHandlers, Vars.netServer, modName, modLoader);
+        count += removeHandlerMapEntries(fNetServerLogicClientDataHandlers, Vars.netServer, modName, modLoader);
+        if(Vars.netServer.invalidHandler != null && isOwned(Vars.netServer.invalidHandler, modName, modLoader)){
+            Vars.netServer.invalidHandler = baselineInvalidHandler;
+            count++;
+            Log.info("[HotWire] Restored Vars.netServer.invalidHandler after unloading '@'.", modName);
+        }
+        return count;
+    }
+
+    private static int removeHandlerMapEntries(Field field, Object owner, String modName, ClassLoader modLoader){
+        if(field == null || owner == null) return 0;
+        int removed = 0;
+        try{
+            ObjectMap<String, Seq<?>> map = (ObjectMap<String, Seq<?>>)field.get(owner);
+            if(map == null || map.isEmpty()) return 0;
+            Seq<String> emptyKeys = new Seq<>();
+            for(var e : map.entries()){
+                Seq<?> seq = e.value;
+                if(seq == null) continue;
+                for(int i = seq.size - 1; i >= 0; i--){
+                    Object item = seq.get(i);
+                    if(item != null && isOwned(item, modName, modLoader)){
+                        seq.remove(i);
+                        removed++;
+                    }
+                }
+                if(seq.isEmpty()) emptyKeys.add(e.key);
+            }
+            for(int i = 0; i < emptyKeys.size; i++){
+                map.remove(emptyKeys.get(i));
+            }
+        }catch(Throwable t){
+            Log.warn("[HotWire][Teardown] Failed unwinding NetServer handler map @: @", field.getName(), t.getMessage());
+        }
+        return removed;
+    }
+
+    /**
+     * Removes mod-owned {@code chatFilters} and {@code actionFilters} from {@link Vars#netServer}.
+     */
+    public int removeAdminFilters(String modName, ClassLoader modLoader){
+        if(Vars.netServer == null || Vars.netServer.admins == null) return 0;
+        int removed = 0;
+        try{
+            Seq<?> chat = Vars.netServer.admins.chatFilters;
+            if(chat != null){
+                for(int i = chat.size - 1; i >= 0; i--){
+                    if(isOwned(chat.get(i), modName, modLoader)){
+                        chat.remove(i);
+                        removed++;
+                    }
+                }
+            }
+            Seq<?> action = Vars.netServer.admins.actionFilters;
+            if(action != null){
+                for(int i = action.size - 1; i >= 0; i--){
+                    if(isOwned(action.get(i), modName, modLoader)){
+                        action.remove(i);
+                        removed++;
+                    }
+                }
+            }
+        }catch(Throwable t){
+            warnTeardown("Failed removing Administration filters", t);
+        }
+        return removed;
+    }
+
+    /**
+     * Resets and removes mod-owned {@link mindustry.async.AsyncProcess} entries from {@link Vars#asyncCore}.
+     */
+    public int removeAsyncProcesses(String modName, ClassLoader modLoader){
+        if(Vars.asyncCore == null || Vars.asyncCore.processes == null) return 0;
+        int removed = 0;
+        try{
+            Seq<mindustry.async.AsyncProcess> procs = Vars.asyncCore.processes;
+            for(int i = procs.size - 1; i >= 0; i--){
+                mindustry.async.AsyncProcess p = procs.get(i);
+                if(p != null && isOwned(p, modName, modLoader)){
+                    try{ p.reset(); }catch(Throwable ignored){}
+                    procs.remove(i);
+                    removed++;
+                    Log.info("[HotWire] Removed AsyncProcess '@' after unloading '@'.", p.getClass().getName(), modName);
+                }
+            }
+        }catch(Throwable t){
+            warnTeardown("Failed removing AsyncCore processes", t);
         }
         return removed;
     }

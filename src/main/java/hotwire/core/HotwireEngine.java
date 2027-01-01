@@ -1196,6 +1196,19 @@ public final class HotwireEngine{
         int bundlesRestored = bundlePatcher.unloadModBundles(rec);
         int treeFilesRemoved = fileTreePatcher.unloadModFiles(mod, rec);
 
+        // 5b. Automated global state audit: surface any lingering references owned by this mod before closing ClassLoader
+        Seq<String> leaks = GlobalStateAuditor.auditMod(mod.name, mod.loader);
+        if(!leaks.isEmpty()){
+            int lim = Math.min(leaks.size, 8);
+            for(int i = 0; i < lim; i++){
+                disableWarnings.add("Leak check: " + leaks.get(i));
+            }
+            if(leaks.size > lim){
+                disableWarnings.add("Leak check: ... and " + (leaks.size - lim) + " more reference(s).");
+            }
+            Log.warn("[HotWire][Audit] Found @ lingering global reference(s) for mod '@' after teardown.", leaks.size, mod.name);
+        }
+
         // 6. Detach ClassLoader from ModClassLoader.children, purge Mods.metas, close URLClassLoader
         boolean clClosed = classLoaderRegistry.detachAndClose(mod);
 

@@ -50,6 +50,7 @@ public final class RegistryRestorer{
     private final Map<Field, Music> baselineMusics = new HashMap<>();
     private final Map<Field, Sound> baselineSounds = new HashMap<>();
     private final Map<Field, Object> baselineShaders = new HashMap<>();
+    private final Map<Field, Object> baselineStyles = new HashMap<>();
     private final Map<Font, Font.Glyph[][]> baselineFontGlyphs = new IdentityHashMap<>();
     private final Map<KeyBind, KeyBind.Axis> baselineKeyBindValues = new IdentityHashMap<>();
     private final Map<String, Seq<KeyBind>> addedKeyBindsByMod = new HashMap<>();
@@ -118,6 +119,19 @@ public final class RegistryRestorer{
                 if(v != null) baselineShaders.put(f, v);
             }catch(Throwable t){
                 Log.warn("[HotWire][Teardown] Failed capturing Shaders.@: @", f.getName(), t.getMessage());
+            }
+        }
+        for(Field f : Styles.class.getDeclaredFields()){
+            int mods = f.getModifiers();
+            if(!Modifier.isStatic(mods) || Modifier.isFinal(mods) || f.getType().isPrimitive()) continue;
+            try{
+                f.setAccessible(true);
+                Object v = f.get(null);
+                if(v != null && v.getClass().getClassLoader() == Styles.class.getClassLoader()){
+                    baselineStyles.put(f, v);
+                }
+            }catch(Throwable t){
+                Log.warn("[HotWire][Teardown] Failed capturing Styles.@: @", f.getName(), t.getMessage());
             }
         }
         // Explicitly capture all vanilla mindustry.input.Binding KeyBind values
@@ -226,6 +240,7 @@ public final class RegistryRestorer{
         count += restoreMusics(modName, modLoader);
         count += restoreSounds(modName, modLoader);
         count += restoreShaders(modName, modLoader);
+        count += restoreStyles(modName, modLoader);
         count += restoreFontGlyphs(modName);
         count += unwindKeyBinds(modName);
         count += restoreVarsFlags(modName);
@@ -353,6 +368,24 @@ public final class RegistryRestorer{
             && (Shaders.planet.planet.removed || ModOwnershipResolver.belongsToMod(Shaders.planet.planet, modName, modLoader))){
             Shaders.planet.planet = null;
             restored++;
+        }
+        return restored;
+    }
+
+    private int restoreStyles(String modName, ClassLoader modLoader){
+        if(baselineStyles.isEmpty()) return 0;
+        int restored = 0;
+        for(var e : baselineStyles.entrySet()){
+            Field f = e.getKey();
+            try{
+                Object cur = f.get(null);
+                if(cur != e.getValue() && cur != null && ModOwnershipResolver.belongsToMod(cur, modName, modLoader)){
+                    f.set(null, e.getValue());
+                    restored++;
+                }
+            }catch(Throwable t){
+                Log.warn("[HotWire][Teardown] Failed restoring Styles.@: @", f.getName(), t.getMessage());
+            }
         }
         return restored;
     }

@@ -1194,6 +1194,9 @@ public final class AtlasHotPatcher{
                     }
                     Vars.renderer.blocks.reload();
                 }
+                if(Vars.renderer != null){
+                    Vars.renderer.loadFluidFrames();
+                }
             }catch(Throwable ignored){
             }
             try{
