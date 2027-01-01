@@ -427,9 +427,12 @@ public final class HotwireEngine{
                     be.eventsBeforeInit = journal.commitDiff(be.fresh.name, snap, crashGuard);
 
                     if(be.fault == null){
+                        RegistrationJournal.Snapshot beforeContentInit = journal.captureSnapshot();
                         be.fault = crashGuard.runGuarded(be.fresh.name, "initContent", () -> {
-                            contentSwapper.initializeNewContent(be.rec.contents, be.warnings);
+                            contentSwapper.initializeNewContent(be.fresh, be.rec.contents, be.warnings);
                         });
+                        // Track sub-content created inside Block.init()/postInit() (e.g. MultiCrafter JsonRecipe -> Recipe)
+                        journal.commitDiff(be.fresh.name, beforeContentInit, crashGuard);
                     }
                     RegistryRestorer.resyncFloorRendererCache();
 
@@ -1045,9 +1048,12 @@ public final class HotwireEngine{
 
             Seq<RegistrationJournal.EventEntry> eventsBeforeInit = journal.commitDiff(fresh.name, snap, crashGuard);
             if(fault == null){
+                RegistrationJournal.Snapshot beforeContentInit = journal.captureSnapshot();
                 fault = crashGuard.runGuarded(fresh.name, "initContent", () -> {
-                    contentSwapper.initializeNewContent(rec.contents, warnings);
+                    contentSwapper.initializeNewContent(fresh, rec.contents, warnings);
                 });
+                // Track sub-content created inside Block.init()/postInit() (e.g. MultiCrafter JsonRecipe -> Recipe)
+                journal.commitDiff(fresh.name, beforeContentInit, crashGuard);
             }
             RegistryRestorer.resyncFloorRendererCache();
 

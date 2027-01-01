@@ -112,23 +112,32 @@ public final class ContentHotSwapper{
     }
 
     public void initializeNewContent(Seq<Content> added, Seq<String> warnings){
+        initializeNewContent(null, added, warnings);
+    }
+
+    public void initializeNewContent(LoadedMod mod, Seq<Content> added, Seq<String> warnings){
         if(added == null || added.isEmpty()) return;
 
-        for(int i = 0; i < added.size; i++){
-            Content c = added.get(i);
-            try{
-                c.init();
-            }catch(Throwable t){
-                warnings.add("Content.init() error for " + c + ": " + t.getMessage());
+        if(Vars.content != null && mod != null) Vars.content.setCurrentMod(mod);
+        try{
+            for(int i = 0; i < added.size; i++){
+                Content c = added.get(i);
+                try{
+                    c.init();
+                }catch(Throwable t){
+                    warnings.add("Content.init() error for " + c + ": " + t.getMessage());
+                }
             }
-        }
-        for(int i = 0; i < added.size; i++){
-            Content c = added.get(i);
-            try{
-                c.postInit();
-            }catch(Throwable t){
-                warnings.add("Content.postInit() error for " + c + ": " + t.getMessage());
+            for(int i = 0; i < added.size; i++){
+                Content c = added.get(i);
+                try{
+                    c.postInit();
+                }catch(Throwable t){
+                    warnings.add("Content.postInit() error for " + c + ": " + t.getMessage());
+                }
             }
+        }finally{
+            if(Vars.content != null && mod != null) Vars.content.setCurrentMod(null);
         }
 
         // Resync fixed-size content arrays (SectorInfo.items, Block.itemFilter, ItemModule, etc.)

@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.2 (2027-01-01)
+
+- **Fixed `MultiCrafter` (e.g. `Project Factorization`) recipes breaking on hot-update / hot-reload:**
+  - Sets `Vars.content.setCurrentMod(mod)` around `Content.init()` / `postInit()` and records newly registered sub-content (such as `MultiCrafter`'s `Recipe` objects built from `jsonRecipes`) in `RegistrationJournal` so they are properly attributed to the owning mod and cleanly removed on unload instead of colliding with stale recipes pointing to unloaded items/liquids.
+
 ## v1.1.1 (2027-01-01)
 
 - **Removed disable/delete block on Live Mod Manager itself:**
