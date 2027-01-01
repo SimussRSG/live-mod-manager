@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.3 (2027-01-01)
+
+- Closed all 5 lifecycle & ownership audit findings:
+  - Always clears `TechTree.context` in `finally` inside `ContentHotSwapper.initializeNewContent()`.
+  - Sets `Vars.content.setCurrentMod(mod)` (and clears `TechTree.context`) around `mod.init()` and targeted lifecycle event replay so late-registered sub-content/tech nodes are owned by the mod.
+  - Commits `Core.bundle` snapshot diff again after `mod.init()` / lifecycle replay so late localization keys are restored on unload.
+  - Wraps `finishModSpritePack` / `finishBatchSpritePack` (`createIcons` + `AtlasPackEvent`) in `journal.commitDiff()`.
+  - Deduplicated Stage C enable logic between `hotEnable()` and `hotEnableBatch()` via shared `runInitAndReplay()`.
+
 ## v1.1.2 (2027-01-01)
 
 - **Fixed `MultiCrafter` (e.g. `Project Factorization`) recipes breaking on hot-update / hot-reload:**

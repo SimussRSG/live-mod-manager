@@ -137,6 +137,7 @@ public final class ContentHotSwapper{
                 }
             }
         }finally{
+            RegistryRestorer.clearTechTreeContext();
             if(Vars.content != null && mod != null) Vars.content.setCurrentMod(null);
         }
 

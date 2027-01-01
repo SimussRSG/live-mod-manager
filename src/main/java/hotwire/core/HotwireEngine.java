@@ -285,6 +285,7 @@ public final class HotwireEngine{
             LoadedMod fresh;
             RegistrationJournal.ModRecord rec;
             RegistrationJournal.JsSnapshot jsSnap;
+            BundleHotPatcher.BundleSnapshot bundleSnap;
             UiHotTracker.UiSnapshot uiSnap;
             Seq<RegistrationJournal.EventEntry> eventsBeforeInit = new Seq<>();
             int treeFilesLoaded;
@@ -385,7 +386,7 @@ public final class HotwireEngine{
                     }
 
                     be.jsSnap = journal.captureJsSnapshot(mods.getScripts());
-                    BundleHotPatcher.BundleSnapshot bundleSnap = bundlePatcher.captureBundleSnapshot();
+                    be.bundleSnap = bundlePatcher.captureBundleSnapshot();
 
                     if(be.fresh.root != null && be.fresh.root.child("scripts").exists() && !Vars.skipModCode){
                         be.fault = crashGuard.runGuarded(be.fresh.name, "loadScripts", () -> {
@@ -423,7 +424,7 @@ public final class HotwireEngine{
                         });
                     }
 
-                    be.bundlesLoaded += bundlePatcher.commitBundleSnapshotDiff(bundleSnap, be.rec);
+                    be.bundlesLoaded += bundlePatcher.commitBundleSnapshotDiff(be.bundleSnap, be.rec);
                     be.eventsBeforeInit = journal.commitDiff(be.fresh.name, snap, crashGuard);
 
                     if(be.fault == null){
@@ -470,41 +471,23 @@ public final class HotwireEngine{
                     }
                 };
                 sessionFlushed = true;
+                RegistrationJournal.Snapshot beforeBatchSprites = journal.captureSnapshot();
                 spriteCounts = atlasPatcher.finishBatchSpritePack(
                     sharedSession, loadedBatchMods, contentByMod, recordsByMod, onAtlasPack, batchAtlasWarnings);
+                for(int i = 0; i < activeEntries.size; i++){
+                    BatchEntry be = activeEntries.get(i);
+                    be.eventsBeforeInit.addAll(journal.commitDiff(be.fresh.name, beforeBatchSprites, crashGuard));
+                }
             }
 
             // Stage C: mod.init(), targeted lifecycle replay, late-content sprite binding, and result reporting
             for(int i = 0; i < activeEntries.size; i++){
                 BatchEntry be = activeEntries.get(i);
-                int contentBeforeInit = be.rec.contents.size;
-                Seq<RegistrationJournal.EventEntry> allNewEvents = new Seq<>();
-                allNewEvents.addAll(be.eventsBeforeInit);
-
-                if(be.fault == null && be.fresh.main != null){
-                    RegistrationJournal.Snapshot beforeInit = journal.captureSnapshot();
-                    be.fault = crashGuard.runGuarded(be.fresh.name, "init", () -> be.fresh.main.init());
-                    allNewEvents.addAll(journal.commitDiff(be.fresh.name, beforeInit, crashGuard));
+                int[] initRes = runInitAndReplay(be.fresh, be.rec, be.eventsBeforeInit, be.jsSnap, be.bundleSnap, be.uiSnap, be.warnings);
+                be.bundlesLoaded += initRes[0];
+                if(initRes[1] != 0 && be.fault == null){
+                    be.fault = lastInitReplayFault;
                 }
-
-                if(be.fault == null && clientLoaded){
-                    RegistrationJournal.Snapshot beforeReplay = journal.captureSnapshot();
-                    be.fault = replayTargetedLifecycleEvents(be.fresh.name, allNewEvents, true, true, true);
-                    journal.commitDiff(be.fresh.name, beforeReplay, crashGuard);
-                }
-                RegistryRestorer.resyncFloorRendererCache();
-
-                if(be.fault == null && be.rec.contents.size > contentBeforeInit){
-                    Seq<Content> lateContent = new Seq<>();
-                    for(int cIdx = contentBeforeInit; cIdx < be.rec.contents.size; cIdx++){
-                        lateContent.add(be.rec.contents.get(cIdx));
-                    }
-                    atlasPatcher.loadContentSprites(lateContent, be.warnings);
-                }
-
-                journal.commitJsDiff(be.fresh.name, be.jsSnap, mods.getScripts());
-                uiTracker.commitDiff(be.rec, be.uiSnap);
-                globalHooks.commitPostModSnapshot(be.fresh.name);
 
                 if(be.fault != null){
                     rollbackFailedEnable(be.fresh, be.rec, be.fault, be.jsSnap, be.uiSnap);
@@ -626,6 +609,74 @@ public final class HotwireEngine{
         ModsReflect.invalidateOrderedMods(mods);
         ModsReflect.sortMods(mods);
         ModsReflect.setRequiresReload(mods, false);
+    }
+
+    private Throwable lastInitReplayFault;
+
+    /**
+     * Shared Stage C helper used by both {@link #hotEnable} and {@link #hotEnableBatch}:
+     * runs {@code mod.init()} and targeted lifecycle replay with {@code Vars.content.currentMod}
+     * properly set and {@code TechTree.context} cleared, tracks late content/events/bundles/JS/UI,
+     * resyncs {@code FloorRenderer.cache}, and binds sprites for late-created content.
+     * Returns {@code [extraBundlesCommitted, faultedFlag]}.
+     */
+    private int[] runInitAndReplay(
+        LoadedMod fresh,
+        RegistrationJournal.ModRecord rec,
+        Seq<RegistrationJournal.EventEntry> eventsBeforeInit,
+        RegistrationJournal.JsSnapshot jsSnap,
+        BundleHotPatcher.BundleSnapshot bundleSnap,
+        UiHotTracker.UiSnapshot uiSnap,
+        Seq<String> warnings
+    ){
+        lastInitReplayFault = null;
+        Throwable fault = null;
+        int contentBeforeInit = rec.contents.size;
+        Seq<RegistrationJournal.EventEntry> allNewEvents = new Seq<>();
+        allNewEvents.addAll(eventsBeforeInit);
+
+        if(fresh.main != null){
+            RegistrationJournal.Snapshot beforeInit = journal.captureSnapshot();
+            fault = crashGuard.runGuarded(fresh.name, "init", () -> {
+                if(Vars.content != null) Vars.content.setCurrentMod(fresh);
+                try{
+                    fresh.main.init();
+                }finally{
+                    RegistryRestorer.clearTechTreeContext();
+                    if(Vars.content != null) Vars.content.setCurrentMod(null);
+                }
+            });
+            allNewEvents.addAll(journal.commitDiff(fresh.name, beforeInit, crashGuard));
+        }
+
+        if(fault == null && clientLoaded){
+            RegistrationJournal.Snapshot beforeReplay = journal.captureSnapshot();
+            if(Vars.content != null) Vars.content.setCurrentMod(fresh);
+            try{
+                fault = replayTargetedLifecycleEvents(fresh.name, allNewEvents, true, true, true);
+            }finally{
+                RegistryRestorer.clearTechTreeContext();
+                if(Vars.content != null) Vars.content.setCurrentMod(null);
+            }
+            journal.commitDiff(fresh.name, beforeReplay, crashGuard);
+        }
+        RegistryRestorer.resyncFloorRendererCache();
+
+        if(fault == null && rec.contents.size > contentBeforeInit){
+            Seq<Content> lateContent = new Seq<>();
+            for(int cIdx = contentBeforeInit; cIdx < rec.contents.size; cIdx++){
+                lateContent.add(rec.contents.get(cIdx));
+            }
+            atlasPatcher.loadContentSprites(lateContent, warnings);
+        }
+
+        int extraBundles = bundleSnap != null ? bundlePatcher.commitBundleSnapshotDiff(bundleSnap, rec) : 0;
+        journal.commitJsDiff(fresh.name, jsSnap, mods.getScripts());
+        uiTracker.commitDiff(rec, uiSnap);
+        globalHooks.commitPostModSnapshot(fresh.name);
+
+        lastInitReplayFault = fault;
+        return new int[]{extraBundles, fault != null ? 1 : 0};
     }
 
     private void rollbackFailedEnable(LoadedMod fresh, RegistrationJournal.ModRecord rec, Throwable fault, RegistrationJournal.JsSnapshot jsSnap, UiHotTracker.UiSnapshot uiSnap){
@@ -1063,45 +1114,28 @@ public final class HotwireEngine{
                 int[] sprHolder = {0};
                 Runnable onAtlasPack = spriteSession == null ? null
                     : () -> replayAtlasPackEvents(fresh.name, eventsBeforeInit, spriteSession.packer());
+                RegistrationJournal.Snapshot beforeSprites = journal.captureSnapshot();
                 fault = crashGuard.runGuarded(fresh.name, "finishSprites", () -> {
                     sprHolder[0] = atlasPatcher.finishModSpritePack(spriteSession, fresh, rec.contents, rec, onAtlasPack, warnings);
                 });
+                eventsBeforeInit.addAll(journal.commitDiff(fresh.name, beforeSprites, crashGuard));
                 spritesLoaded = sprHolder[0];
             }else if(spriteSession != null){
                 spriteSession.dispose();
             }
 
-            // 6. Java mod.init()
-            int contentBeforeInit = rec.contents.size;
-            Seq<RegistrationJournal.EventEntry> allNewEvents = new Seq<>();
-            allNewEvents.addAll(eventsBeforeInit);
-            if(fault == null && fresh.main != null){
-                RegistrationJournal.Snapshot beforeInit = journal.captureSnapshot();
-                fault = crashGuard.runGuarded(fresh.name, "init", () -> fresh.main.init());
-                allNewEvents.addAll(journal.commitDiff(fresh.name, beforeInit, crashGuard));
-            }
-
-            // 7. Targeted lifecycle event replay for post-boot hot-loads (FileTreeInitEvent, ContentInitEvent, ClientLoadEvent)
-            if(fault == null && clientLoaded){
-                RegistrationJournal.Snapshot beforeReplay = journal.captureSnapshot();
-                fault = replayTargetedLifecycleEvents(fresh.name, allNewEvents, true, true, true);
-                journal.commitDiff(fresh.name, beforeReplay, crashGuard);
-            }
-            RegistryRestorer.resyncFloorRendererCache();
-
-            // Bind GPU AtlasRegions onto any late-created content registered during mod.init() or ClientLoadEvent
-            if(fault == null && rec.contents.size > contentBeforeInit){
-                Seq<Content> lateContent = new Seq<>();
-                for(int cIdx = contentBeforeInit; cIdx < rec.contents.size; cIdx++){
-                    lateContent.add(rec.contents.get(cIdx));
+            // 6–7. Shared mod.init(), targeted lifecycle replay, late-content sprites, JS/UI/Bundle/Global commits
+            if(fault == null){
+                int[] initRes = runInitAndReplay(fresh, rec, eventsBeforeInit, jsSnap, bundleSnap, uiSnap, warnings);
+                bundlesLoaded += initRes[0];
+                if(initRes[1] != 0){
+                    fault = lastInitReplayFault;
                 }
-                atlasPatcher.loadContentSprites(lateContent, warnings);
+            }else{
+                journal.commitJsDiff(fresh.name, jsSnap, mods.getScripts());
+                uiTracker.commitDiff(rec, uiSnap);
+                globalHooks.commitPostModSnapshot(fresh.name);
             }
-
-            // Commit Rhino JS & UI additions discovered across loadScripts / init / replayed lifecycle events
-            journal.commitJsDiff(fresh.name, jsSnap, mods.getScripts());
-            uiTracker.commitDiff(rec, uiSnap);
-            globalHooks.commitPostModSnapshot(fresh.name);
 
             // Roll back atomically if any phase faulted
             if(fault != null){
